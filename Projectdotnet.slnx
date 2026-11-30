@@ -1,3 +1,6 @@
 <Solution>
   <Project Path="Project.Farm.net.csproj" />
+  <Folder Name="/tests/">
+    <Project Path="tests/Project.Farm.Tests/Project.Farm.Tests.csproj" />
+  </Folder>
 </Solution>

@@ -16,16 +16,21 @@ public class IrrigationSchedule
     [MaxLength(100)]
     public string Title { get; set; } = string.Empty;
 
-    public TimeOnly StartTime { get; set; } // Giờ bắt đầu tưới trong ngày
+    /// <summary>Giờ bắt đầu tưới trong ngày (giờ địa phương của nông trại)</summary>
+    public TimeOnly StartTime { get; set; }
 
-    public int DurationMinutes { get; set; } // Thời lượng tưới (phút)
+    public int DurationMinutes { get; set; }
 
-    // Khối lượng nước tưới (Lít)
     [Column(TypeName = "decimal(10, 2)")]
     public decimal? WaterVolumeLiters { get; set; }
 
+    /// <summary>Các ngày lặp lại theo chuẩn ISO: 1 = Thứ Hai ... 7 = Chủ Nhật, ví dụ "1,3,5"</summary>
     [MaxLength(50)]
-    public string DaysOfWeek { get; set; } = "1,2,3,4,5,6,7"; // Các ngày trong tuần lặp lại
+    public string DaysOfWeek { get; set; } = "1,2,3,4,5,6,7";
+
+    /// <summary>Bỏ qua lượt tưới nếu độ ẩm đất hiện tại đã đạt/vượt ngưỡng này (tưới thông minh)</summary>
+    [Column(TypeName = "decimal(5, 2)")]
+    public decimal? SkipIfSoilMoistureAbove { get; set; }
 
     public bool IsAutomated { get; set; } = true;
 
@@ -35,7 +40,13 @@ public class IrrigationSchedule
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
-    // Navigation property
     [JsonIgnore]
     public Zone? Zone { get; set; }
+
+    public bool RunsOn(DayOfWeek day)
+    {
+        var iso = day == DayOfWeek.Sunday ? 7 : (int)day;
+        return DaysOfWeek.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Any(d => int.TryParse(d, out var n) && n == iso);
+    }
 }

@@ -1,52 +1,120 @@
+using DemoDotNet.Common;
+using DemoDotNet.Data;
 using DemoDotNet.DTOs;
 using DemoDotNet.Entities;
-using DemoDotNet.Repositories;
+using Microsoft.EntityFrameworkCore;
 
 namespace DemoDotNet.Services;
 
-public class IrrigationScheduleService : IIrrigationScheduleService
+public interface IIrrigationScheduleService
 {
-    private readonly IRepository<IrrigationSchedule> _scheduleRepository;
+    Task<PagedResult<IrrigationSchedule>> GetPagedAsync(IrrigationScheduleQuery query, CancellationToken ct = default);
+    Task<IrrigationSchedule> GetByIdAsync(int id, CancellationToken ct = default);
+    Task<IrrigationSchedule> CreateAsync(CreateIrrigationScheduleDto dto, CancellationToken ct = default);
+    Task<IrrigationSchedule> UpdateAsync(int id, UpdateIrrigationScheduleDto dto, CancellationToken ct = default);
+    Task<IrrigationSchedule> SetEnabledAsync(int id, bool enabled, CancellationToken ct = default);
+    Task DeleteAsync(int id, CancellationToken ct = default);
+    Task<IrrigationLog> RunNowAsync(int id, RunIrrigationDto dto, CancellationToken ct = default);
+    Task<IrrigationLog> RunZoneAsync(int zoneId, int durationMinutes, CancellationToken ct = default);
+    Task<PagedResult<IrrigationLog>> GetLogsAsync(IrrigationLogQuery query, CancellationToken ct = default);
+}
 
-    public IrrigationScheduleService(IRepository<IrrigationSchedule> scheduleRepository)
+public class IrrigationScheduleService(
+    AppDbContext db,
+    IAccessService access,
+    IIrrigationEngine engine,
+    ICurrentUser currentUser) : IIrrigationScheduleService
+{
+    private IQueryable<int> ZoneIds() => access.Zones().Select(z => z.Id);
+
+    public async Task<PagedResult<IrrigationSchedule>> GetPagedAsync(IrrigationScheduleQuery q, CancellationToken ct = default)
     {
-        _scheduleRepository = scheduleRepository;
+        var zoneIds = ZoneIds();
+        var query = db.IrrigationSchedules.AsNoTracking().Where(s => zoneIds.Contains(s.ZoneId));
+        if (q.ZoneId.HasValue) query = query.Where(s => s.ZoneId == q.ZoneId);
+        if (q.IsEnabled.HasValue) query = query.Where(s => s.IsEnabled == q.IsEnabled);
+        return await query.OrderBy(s => s.ZoneId).ThenBy(s => s.StartTime).ToPagedAsync(q, ct);
     }
 
-    public async Task<IEnumerable<IrrigationSchedule>> GetAllAsync()
+    public async Task<IrrigationSchedule> GetByIdAsync(int id, CancellationToken ct = default)
     {
-        return await _scheduleRepository.GetAllAsync();
+        var zoneIds = ZoneIds();
+        return await db.IrrigationSchedules.FirstOrDefaultAsync(s => s.Id == id && zoneIds.Contains(s.ZoneId), ct)
+               ?? throw new NotFoundException($"Không tìm thấy lịch tưới #{id}");
     }
 
-    public async Task<IrrigationSchedule?> GetByIdAsync(int id)
+    public async Task<IrrigationSchedule> CreateAsync(CreateIrrigationScheduleDto dto, CancellationToken ct = default)
     {
-        return await _scheduleRepository.GetByIdAsync(id);
+        await access.GetZoneAsync(dto.ZoneId, ct);
+        var schedule = new IrrigationSchedule { IsEnabled = true, CreatedAt = DateTime.UtcNow };
+        Map(dto, schedule);
+        db.IrrigationSchedules.Add(schedule);
+        await db.SaveChangesAsync(ct);
+        return schedule;
     }
 
-    public async Task<IrrigationSchedule> CreateAsync(CreateIrrigationScheduleDto dto)
+    public async Task<IrrigationSchedule> UpdateAsync(int id, UpdateIrrigationScheduleDto dto, CancellationToken ct = default)
     {
-        var schedule = new IrrigationSchedule
-        {
-            ZoneId = dto.ZoneId,
-            Title = dto.Title,
-            StartTime = dto.StartTime,
-            DurationMinutes = dto.DurationMinutes,
-            WaterVolumeLiters = dto.WaterVolumeLiters,
-            DaysOfWeek = dto.DaysOfWeek,
-            IsAutomated = dto.IsAutomated,
-            IsEnabled = true,
-            CreatedAt = DateTime.UtcNow
-        };
-
-        return await _scheduleRepository.AddAsync(schedule);
+        var schedule = await GetByIdAsync(id, ct);
+        if (dto.ZoneId != schedule.ZoneId) await access.GetZoneAsync(dto.ZoneId, ct);
+        Map(dto, schedule);
+        schedule.IsEnabled = dto.IsEnabled;
+        await db.SaveChangesAsync(ct);
+        return schedule;
     }
 
-    public async Task<bool> DeleteAsync(int id)
+    public async Task<IrrigationSchedule> SetEnabledAsync(int id, bool enabled, CancellationToken ct = default)
     {
-        var schedule = await _scheduleRepository.GetByIdAsync(id);
-        if (schedule == null) return false;
+        var schedule = await GetByIdAsync(id, ct);
+        schedule.IsEnabled = enabled;
+        await db.SaveChangesAsync(ct);
+        return schedule;
+    }
 
-        await _scheduleRepository.DeleteAsync(schedule);
-        return true;
+    public async Task DeleteAsync(int id, CancellationToken ct = default)
+    {
+        var schedule = await GetByIdAsync(id, ct);
+        var logs = await db.IrrigationLogs.Where(l => l.IrrigationScheduleId == id).ToListAsync(ct);
+        foreach (var l in logs) l.IrrigationScheduleId = null; // giữ lịch sử tưới
+        db.IrrigationSchedules.Remove(schedule);
+        await db.SaveChangesAsync(ct);
+    }
+
+    public async Task<IrrigationLog> RunNowAsync(int id, RunIrrigationDto dto, CancellationToken ct = default)
+    {
+        var schedule = await GetByIdAsync(id, ct);
+        var duration = dto.DurationMinutes ?? schedule.DurationMinutes;
+        return await engine.StartAsync(schedule.ZoneId, duration, CommandSource.Manual, schedule.Id,
+            schedule.WaterVolumeLiters, currentUser.Name, DateTime.UtcNow, ct);
+    }
+
+    public async Task<IrrigationLog> RunZoneAsync(int zoneId, int durationMinutes, CancellationToken ct = default)
+    {
+        await access.GetZoneAsync(zoneId, ct);
+        return await engine.StartAsync(zoneId, durationMinutes, CommandSource.Manual, null, null,
+            currentUser.Name, DateTime.UtcNow, ct);
+    }
+
+    public async Task<PagedResult<IrrigationLog>> GetLogsAsync(IrrigationLogQuery q, CancellationToken ct = default)
+    {
+        var zoneIds = ZoneIds();
+        var query = db.IrrigationLogs.AsNoTracking().Where(l => zoneIds.Contains(l.ZoneId));
+        if (q.ZoneId.HasValue) query = query.Where(l => l.ZoneId == q.ZoneId);
+        if (q.ScheduleId.HasValue) query = query.Where(l => l.IrrigationScheduleId == q.ScheduleId);
+        if (q.From.HasValue) query = query.Where(l => l.StartedAt >= q.From);
+        if (q.To.HasValue) query = query.Where(l => l.StartedAt <= q.To);
+        return await query.OrderByDescending(l => l.StartedAt).ToPagedAsync(q, ct);
+    }
+
+    private static void Map(CreateIrrigationScheduleDto dto, IrrigationSchedule s)
+    {
+        s.ZoneId = dto.ZoneId;
+        s.Title = dto.Title.Trim();
+        s.StartTime = dto.StartTime;
+        s.DurationMinutes = dto.DurationMinutes;
+        s.WaterVolumeLiters = dto.WaterVolumeLiters;
+        s.DaysOfWeek = string.Join(',', dto.DaysOfWeek.Split(',').Select(int.Parse).Distinct().Order());
+        s.SkipIfSoilMoistureAbove = dto.SkipIfSoilMoistureAbove;
+        s.IsAutomated = dto.IsAutomated;
     }
 }

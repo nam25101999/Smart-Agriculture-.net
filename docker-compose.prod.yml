@@ -1,0 +1,64 @@
+# Triển khai production: SQL Server + API + Caddy (HTTPS tự động bằng Let's Encrypt)
+#   1. cp .env.example .env  rồi điền giá trị thật
+#   2. Trỏ DNS của DOMAIN về IP máy chủ, mở cổng 80/443
+#   3. docker compose -f docker-compose.prod.yml up -d --build
+services:
+  db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    restart: unless-stopped
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: "${DB_PASSWORD:?Thiếu DB_PASSWORD}"
+      MSSQL_PID: "Express"
+    volumes:
+      - mssql-data:/var/opt/mssql
+      - ./backups:/backups
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -Q 'SELECT 1' || exit 1"]
+      interval: 10s
+      retries: 12
+    # Không mở cổng 1433 ra ngoài
+
+  api:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__DefaultConnection: "Server=db;Database=ProjectFarmDb;User Id=sa;Password=${DB_PASSWORD};TrustServerCertificate=True;"
+      JwtSettings__Secret: "${JWT_SECRET:?Thiếu JWT_SECRET}"
+      Bootstrap__AdminEmail: "${ADMIN_EMAIL}"
+      Bootstrap__AdminPassword: "${ADMIN_PASSWORD}"
+      Security__FrontendUrl: "${FRONTEND_URL:-https://${DOMAIN}}"
+      Cors__AllowedOrigins__0: "${FRONTEND_URL:-https://${DOMAIN}}"
+      Smtp__Host: "${SMTP_HOST}"
+      Smtp__Port: "${SMTP_PORT:-587}"
+      Smtp__UserName: "${SMTP_USER}"
+      Smtp__Password: "${SMTP_PASSWORD}"
+      Smtp__From: "${SMTP_FROM:-noreply@${DOMAIN}}"
+      Telegram__BotToken: "${TELEGRAM_BOT_TOKEN}"
+      ReverseProxy__TrustAll: "true"     # API chỉ truy cập được qua Caddy trong mạng nội bộ docker
+      Logging__Json: "true"
+      Swagger__Enabled: "${SWAGGER_ENABLED:-false}"
+    # Không mở cổng trực tiếp; Caddy chuyển tiếp
+
+  caddy:
+    image: caddy:2.8.4
+    restart: unless-stopped
+    depends_on: [ api ]
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: "${DOMAIN:?Thiếu DOMAIN}"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  mssql-data:
+  caddy-data:
+  caddy-config:

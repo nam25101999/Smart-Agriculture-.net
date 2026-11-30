@@ -1,140 +1,128 @@
+using DemoDotNet.Common;
+using DemoDotNet.Data;
 using DemoDotNet.DTOs;
 using DemoDotNet.Entities;
-using DemoDotNet.Jwt;
-using DemoDotNet.Repositories;
+using Microsoft.EntityFrameworkCore;
 
 namespace DemoDotNet.Services;
 
-public class UserService : IUserService
+public interface IUserService
 {
-    private readonly IUserRepository _userRepository;
-    private readonly IJwtService _jwtService;
+    Task<PagedResult<UserResponseDto>> GetPagedAsync(UserQuery query, CancellationToken ct = default);
+    Task<UserResponseDto> GetByIdAsync(int id, CancellationToken ct = default);
+    Task<UserResponseDto> CreateAsync(CreateUserDto dto, CancellationToken ct = default);
+    Task<UserResponseDto> UpdateAsync(int id, UpdateUserDto dto, CancellationToken ct = default);
+    Task DeleteAsync(int id, CancellationToken ct = default);
+}
 
-    public UserService(IUserRepository userRepository, IJwtService jwtService)
+public class UserService(AppDbContext db, ICurrentUser currentUser) : IUserService
+{
+    public async Task<PagedResult<UserResponseDto>> GetPagedAsync(UserQuery q, CancellationToken ct = default)
     {
-        _userRepository = userRepository;
-        _jwtService = jwtService;
-    }
-
-    public async Task<IEnumerable<UserResponseDto>> GetAllAsync()
-    {
-        var users = await _userRepository.GetAllAsync();
-        return users.Select(u => new UserResponseDto
+        var query = db.Users.AsNoTracking().AsQueryable();
+        if (!string.IsNullOrWhiteSpace(q.Search))
         {
-            Id = u.Id,
-            FullName = u.FullName,
-            Email = u.Email,
-            PhoneNumber = u.PhoneNumber,
-            Role = u.Role,
-            IsActive = u.IsActive,
-            CreatedAt = u.CreatedAt
-        });
-    }
-
-    public async Task<UserResponseDto?> GetByIdAsync(int id)
-    {
-        var user = await _userRepository.GetByIdAsync(id);
-        if (user == null) return null;
-
-        return new UserResponseDto
-        {
-            Id = user.Id,
-            FullName = user.FullName,
-            Email = user.Email,
-            PhoneNumber = user.PhoneNumber,
-            Role = user.Role,
-            IsActive = user.IsActive,
-            CreatedAt = user.CreatedAt
-        };
-    }
-
-    public async Task<UserResponseDto> RegisterAsync(CreateUserDto dto)
-    {
-        if (await _userRepository.EmailExistsAsync(dto.Email))
-        {
-            throw new InvalidOperationException("Email này đã được sử dụng!");
+            var s = q.Search.Trim();
+            query = query.Where(u => u.FullName.Contains(s) || u.Email.Contains(s) || (u.PhoneNumber != null && u.PhoneNumber.Contains(s)));
         }
+        if (!string.IsNullOrWhiteSpace(q.Role)) query = query.Where(u => u.Role == q.Role);
+        if (q.IsActive.HasValue) query = query.Where(u => u.IsActive == q.IsActive);
+
+        return await query.OrderBy(u => u.Id)
+            .Select(u => new UserResponseDto
+            {
+                Id = u.Id, FullName = u.FullName, Email = u.Email, PhoneNumber = u.PhoneNumber,
+                Role = u.Role, IsActive = u.IsActive, CreatedAt = u.CreatedAt, LastLoginAt = u.LastLoginAt,
+                NotifyByEmail = u.NotifyByEmail, TelegramChatId = u.TelegramChatId, NotifyMinSeverity = u.NotifyMinSeverity
+            })
+            .ToPagedAsync(q, ct);
+    }
+
+    public async Task<UserResponseDto> GetByIdAsync(int id, CancellationToken ct = default)
+    {
+        EnsureSelfOrAdmin(id);
+        var user = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == id, ct)
+                   ?? throw new NotFoundException("Không tìm thấy người dùng!");
+        return UserMapper.ToDto(user);
+    }
+
+    public async Task<UserResponseDto> CreateAsync(CreateUserDto dto, CancellationToken ct = default)
+    {
+        var email = dto.Email.Trim().ToLowerInvariant();
+        if (await db.Users.AnyAsync(u => u.Email == email, ct))
+            throw new ConflictException("Email này đã được sử dụng!");
 
         var user = new User
         {
-            FullName = dto.FullName,
-            Email = dto.Email,
+            FullName = dto.FullName.Trim(),
+            Email = email,
             Password = BCrypt.Net.BCrypt.HashPassword(dto.Password),
             PhoneNumber = dto.PhoneNumber,
             Role = dto.Role,
-            IsActive = true,
-            CreatedAt = DateTime.UtcNow
+            IsActive = true
         };
-
-        await _userRepository.AddAsync(user);
-
-        return new UserResponseDto
-        {
-            Id = user.Id,
-            FullName = user.FullName,
-            Email = user.Email,
-            PhoneNumber = user.PhoneNumber,
-            Role = user.Role,
-            IsActive = user.IsActive,
-            CreatedAt = user.CreatedAt
-        };
+        db.Users.Add(user);
+        await db.SaveChangesAsync(ct);
+        return UserMapper.ToDto(user);
     }
 
-    public async Task<LoginResponseDto?> LoginAsync(LoginRequestDto dto)
+    public async Task<UserResponseDto> UpdateAsync(int id, UpdateUserDto dto, CancellationToken ct = default)
     {
-        var user = await _userRepository.GetByEmailAsync(dto.Email);
-        if (user == null || !user.IsActive) return null;
+        EnsureSelfOrAdmin(id);
+        var user = await db.Users.FirstOrDefaultAsync(u => u.Id == id, ct)
+                   ?? throw new NotFoundException("Không tìm thấy người dùng!");
 
-        bool isPasswordValid = BCrypt.Net.BCrypt.Verify(dto.Password, user.Password);
-        if (!isPasswordValid) return null;
-
-        var (token, expiresAt, expiresIn) = _jwtService.GenerateToken(user);
-
-        return new LoginResponseDto
-        {
-            Token = token,
-            TokenType = "Bearer",
-            ExpiresIn = expiresIn,
-            ExpiresAt = expiresAt,
-            User = new UserResponseDto
-            {
-                Id = user.Id,
-                FullName = user.FullName,
-                Email = user.Email,
-                PhoneNumber = user.PhoneNumber,
-                Role = user.Role,
-                IsActive = user.IsActive,
-                CreatedAt = user.CreatedAt
-            }
-        };
-    }
-
-    public async Task<bool> UpdateAsync(int id, UpdateUserDto dto)
-    {
-        var user = await _userRepository.GetByIdAsync(id);
-        if (user == null) return false;
-
-        user.FullName = dto.FullName;
+        user.FullName = dto.FullName.Trim();
         user.PhoneNumber = dto.PhoneNumber;
-        user.Role = dto.Role;
         user.UpdatedAt = DateTime.UtcNow;
 
+        if (dto.Role != null && dto.Role != user.Role)
+        {
+            if (!currentUser.IsAdmin) throw new ForbiddenException("Chỉ Admin được thay đổi vai trò");
+            user.Role = dto.Role;
+        }
+        if (dto.IsActive.HasValue && dto.IsActive != user.IsActive)
+        {
+            if (!currentUser.IsAdmin) throw new ForbiddenException("Chỉ Admin được khóa / mở khóa tài khoản");
+            if (id == currentUser.UserId) throw new BadRequestException("Không thể tự khóa tài khoản của mình");
+            user.IsActive = dto.IsActive.Value;
+        }
+        // Admin gửi IsActive = true cũng là "mở khóa" tạm khóa do đăng nhập sai
+        if (currentUser.IsAdmin && dto.IsActive == true)
+        {
+            user.FailedLoginCount = 0;
+            user.LockoutEndAt = null;
+        }
         if (!string.IsNullOrWhiteSpace(dto.NewPassword))
         {
+            if (!currentUser.IsAdmin)
+                throw new ForbiddenException("Dùng /api/auth/change-password để đổi mật khẩu của bạn");
             user.Password = BCrypt.Net.BCrypt.HashPassword(dto.NewPassword);
         }
 
-        await _userRepository.UpdateAsync(user);
-        return true;
+        // Tài khoản bị khóa hoặc đổi mật khẩu => thu hồi mọi refresh token
+        if (!user.IsActive || !string.IsNullOrWhiteSpace(dto.NewPassword))
+        {
+            var tokens = await db.RefreshTokens.Where(t => t.UserId == id && t.RevokedAt == null).ToListAsync(ct);
+            foreach (var t in tokens) t.RevokedAt = DateTime.UtcNow;
+        }
+
+        await db.SaveChangesAsync(ct);
+        return UserMapper.ToDto(user);
     }
 
-    public async Task<bool> DeleteAsync(int id)
+    public async Task DeleteAsync(int id, CancellationToken ct = default)
     {
-        var user = await _userRepository.GetByIdAsync(id);
-        if (user == null) return false;
+        if (id == currentUser.UserId) throw new BadRequestException("Không thể tự xóa tài khoản của mình");
+        var user = await db.Users.FirstOrDefaultAsync(u => u.Id == id, ct)
+                   ?? throw new NotFoundException("Không tìm thấy người dùng!");
+        db.Users.Remove(user); // Nông trại của user sẽ được gỡ chủ sở hữu (SetNull)
+        await db.SaveChangesAsync(ct);
+    }
 
-        await _userRepository.DeleteAsync(user);
-        return true;
+    private void EnsureSelfOrAdmin(int id)
+    {
+        if (!currentUser.IsAdmin && currentUser.UserId != id)
+            throw new ForbiddenException();
     }
 }
-

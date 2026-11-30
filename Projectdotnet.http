@@ -1,6 +1,54 @@
-@Projectdotnet_HostAddress = http://localhost:5153
+@host = http://localhost:5153
 
-GET {{Projectdotnet_HostAddress}}/weatherforecast/
-Accept: application/json
+### Đăng nhập (tài khoản mẫu môi trường Development)
+# @name login
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{ "email": "binh.farmer@farmproject.vn", "password": "Farmer@123" }
 
 ###
+@token = {{login.response.body.$.token}}
+
+### Hồ sơ của tôi
+GET {{host}}/api/auth/me
+Authorization: Bearer {{token}}
+
+### Tổng quan dashboard
+GET {{host}}/api/dashboard/overview
+Authorization: Bearer {{token}}
+
+### Điều kiện môi trường khu vực 1 so với ngưỡng cây trồng
+GET {{host}}/api/zones/1/conditions
+Authorization: Bearer {{token}}
+
+### Thống kê cảm biến theo giờ (24h)
+GET {{host}}/api/sensor-data/statistics?zoneId=1&interval=Hour
+Authorization: Bearer {{token}}
+
+### Thiết bị IoT gửi dữ liệu (khóa mẫu: devkey-{DeviceCode})
+POST {{host}}/api/device-gateway/telemetry
+X-Device-Code: DEV-A1-001
+X-Device-Key: devkey-DEV-A1-001
+Content-Type: application/json
+
+{ "temperature": 33.5, "humidity": 58, "soilMoisture": 42, "soilPh": 6.3, "lightLux": 32000, "co2Ppm": 450 }
+
+### Bộ điều khiển lấy lệnh bật/tắt
+GET {{host}}/api/device-gateway/commands
+X-Device-Code: DEV-A1-002
+X-Device-Key: devkey-DEV-A1-002
+
+### Bật máy bơm 5 phút
+POST {{host}}/api/actuators/1/control
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "turnOn": true, "durationMinutes": 5, "reason": "Tưới bổ sung" }
+
+### Cảnh báo chưa xử lý
+GET {{host}}/api/alerts?isResolved=false
+Authorization: Bearer {{token}}
+
+### Health check
+GET {{host}}/health

@@ -1,0 +1,39 @@
+using DemoDotNet.Services;
+
+namespace DemoDotNet.Common;
+
+public static class ServiceRegistration
+{
+    /// <summary>Đăng ký toàn bộ service nghiệp vụ (dùng chung cho API và test)</summary>
+    public static IServiceCollection AddSmartFarmServices(this IServiceCollection services)
+    {
+        services.AddScoped<IAccessService, AccessService>();
+        services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<IUserService, UserService>();
+        services.AddScoped<IFarmService, FarmService>();
+        services.AddScoped<IZoneService, ZoneService>();
+        services.AddScoped<ICropService, CropService>();
+        services.AddScoped<IPlantingSeasonService, PlantingSeasonService>();
+        services.AddScoped<IHarvestRecordService, HarvestRecordService>();
+        services.AddScoped<IFarmActivityService, FarmActivityService>();
+        services.AddScoped<IIotDeviceService, IotDeviceService>();
+        services.AddScoped<IActuatorService, ActuatorService>();
+        services.AddScoped<IActuatorControlService, ActuatorControlService>();
+        services.AddScoped<IAutomationRuleService, AutomationRuleService>();
+        services.AddScoped<IIrrigationScheduleService, IrrigationScheduleService>();
+        services.AddScoped<IIrrigationEngine, IrrigationEngine>();
+        services.AddScoped<IAlertService, AlertService>();
+        services.AddScoped<IAlertRaiser, AlertRaiser>();
+        services.AddScoped<ISensorDataService, SensorDataService>();
+        services.AddScoped<ISensorProcessingService, SensorProcessingService>();
+        services.AddScoped<IDeviceHealthService, DeviceHealthService>();
+        services.AddScoped<IDashboardService, DashboardService>();
+
+        // Thông báo
+        services.AddSingleton<INotificationQueue, NotificationQueue>();
+        services.AddScoped<INotificationDispatcher, NotificationDispatcher>();
+        services.AddScoped<IEmailSender, SmtpEmailSender>();
+        services.AddHttpClient<ITelegramSender, TelegramSender>(c => c.Timeout = TimeSpan.FromSeconds(15));
+        return services;
+    }
+}

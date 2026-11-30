@@ -16,23 +16,39 @@ public class Crop
     [MaxLength(100)]
     public string? Category { get; set; } // Rau ăn lá, Rau ăn quả, Củ, Hoa,...
 
-    // Nhiệt độ tối ưu (°C): kiểu decimal(5, 2)
+    // Nhiệt độ tối ưu (°C)
     [Column(TypeName = "decimal(5, 2)")]
-    [Range(-20.0, 60.0, ErrorMessage = "Nhiệt độ tối thiểu từ -20°C đến 60°C")]
     public decimal OptimalTempMin { get; set; }
 
     [Column(TypeName = "decimal(5, 2)")]
-    [Range(-20.0, 60.0, ErrorMessage = "Nhiệt độ tối đa từ -20°C đến 60°C")]
     public decimal OptimalTempMax { get; set; }
 
-    // Độ ẩm tối ưu (%): kiểu decimal(5, 2)
+    // Độ ẩm không khí tối ưu (%)
     [Column(TypeName = "decimal(5, 2)")]
-    [Range(0.0, 100.0, ErrorMessage = "Độ ẩm phải từ 0% đến 100%")]
     public decimal OptimalHumidityMin { get; set; }
 
     [Column(TypeName = "decimal(5, 2)")]
-    [Range(0.0, 100.0, ErrorMessage = "Độ ẩm phải từ 0% đến 100%")]
     public decimal OptimalHumidityMax { get; set; }
+
+    // Độ ẩm đất tối ưu (%)
+    [Column(TypeName = "decimal(5, 2)")]
+    public decimal? OptimalSoilMoistureMin { get; set; }
+
+    [Column(TypeName = "decimal(5, 2)")]
+    public decimal? OptimalSoilMoistureMax { get; set; }
+
+    // pH đất tối ưu
+    [Column(TypeName = "decimal(4, 2)")]
+    public decimal? OptimalPhMin { get; set; }
+
+    [Column(TypeName = "decimal(4, 2)")]
+    public decimal? OptimalPhMax { get; set; }
+
+    /// <summary>Số ngày sinh trưởng từ gieo trồng tới thu hoạch</summary>
+    public int? GrowthDurationDays { get; set; }
+
+    [MaxLength(500)]
+    public string? Description { get; set; }
 
     [JsonIgnore]
     public ICollection<PlantingSeason> PlantingSeasons { get; set; } = new List<PlantingSeason>();

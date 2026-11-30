@@ -1,63 +1,123 @@
+using DemoDotNet.Common;
+using DemoDotNet.Data;
 using DemoDotNet.DTOs;
 using DemoDotNet.Entities;
-using DemoDotNet.Repositories;
+using Microsoft.EntityFrameworkCore;
 
 namespace DemoDotNet.Services;
 
-public class AlertService : IAlertService
+public interface IAlertService
 {
-    private readonly IRepository<Alert> _alertRepository;
+    Task<PagedResult<Alert>> GetPagedAsync(AlertQuery query, CancellationToken ct = default);
+    Task<Alert> GetByIdAsync(int id, CancellationToken ct = default);
+    Task<Alert> CreateAsync(CreateAlertDto dto, CancellationToken ct = default);
+    Task<Alert> ResolveAsync(int id, CancellationToken ct = default);
+    Task<int> ResolveManyAsync(int? zoneId, CancellationToken ct = default);
+    Task<AlertCountDto> CountUnresolvedAsync(int? farmId, CancellationToken ct = default);
+    Task DeleteAsync(int id, CancellationToken ct = default);
+}
 
-    public AlertService(IRepository<Alert> alertRepository)
+public class AlertService(
+    AppDbContext db,
+    IAccessService access,
+    ICurrentUser currentUser,
+    IRealtimeNotifier notifier,
+    INotificationQueue notificationQueue) : IAlertService
+{
+    private IQueryable<Alert> Scoped()
     {
-        _alertRepository = alertRepository;
+        var zoneIds = access.Zones().Select(z => z.Id);
+        return db.Alerts.Where(a => zoneIds.Contains(a.ZoneId));
     }
 
-    public async Task<IEnumerable<Alert>> GetAllAsync()
+    public async Task<PagedResult<Alert>> GetPagedAsync(AlertQuery q, CancellationToken ct = default)
     {
-        return await _alertRepository.GetAllAsync();
+        var query = Scoped().AsNoTracking();
+        if (q.FarmId.HasValue) query = query.Where(a => a.Zone!.FarmId == q.FarmId);
+        if (q.ZoneId.HasValue) query = query.Where(a => a.ZoneId == q.ZoneId);
+        if (q.Severity.HasValue) query = query.Where(a => a.Severity == q.Severity);
+        if (q.AlertType.HasValue) query = query.Where(a => a.AlertType == q.AlertType);
+        if (q.IsResolved.HasValue) query = query.Where(a => a.IsResolved == q.IsResolved);
+        if (q.From.HasValue) query = query.Where(a => a.CreatedAt >= q.From);
+        if (q.To.HasValue) query = query.Where(a => a.CreatedAt <= q.To);
+        return await query.OrderByDescending(a => a.CreatedAt).ToPagedAsync(q, ct);
     }
 
-    public async Task<Alert?> GetByIdAsync(int id)
-    {
-        return await _alertRepository.GetByIdAsync(id);
-    }
+    public async Task<Alert> GetByIdAsync(int id, CancellationToken ct = default) =>
+        await Scoped().FirstOrDefaultAsync(a => a.Id == id, ct)
+        ?? throw new NotFoundException($"Không tìm thấy cảnh báo #{id}");
 
-    public async Task<Alert> CreateAsync(CreateAlertDto dto)
+    public async Task<Alert> CreateAsync(CreateAlertDto dto, CancellationToken ct = default)
     {
+        var zone = await access.GetZoneAsync(dto.ZoneId, ct);
+        if (dto.IotDeviceId.HasValue && !await db.IotDevices.AnyAsync(d => d.Id == dto.IotDeviceId && d.ZoneId == zone.Id, ct))
+            throw new BadRequestException("Thiết bị không thuộc khu vực đã chọn");
+
         var alert = new Alert
         {
-            ZoneId = dto.ZoneId,
+            ZoneId = zone.Id,
             IotDeviceId = dto.IotDeviceId,
+            AlertType = AlertType.Manual,
             Title = dto.Title,
             Message = dto.Message,
             Severity = dto.Severity,
-            IsResolved = false,
             CreatedAt = DateTime.UtcNow
         };
-
-        return await _alertRepository.AddAsync(alert);
+        db.Alerts.Add(alert);
+        await db.SaveChangesAsync(ct);
+        await notifier.PublishAsync(zone.FarmId, RealtimeEvents.AlertCreated, alert, ct);
+        notificationQueue.Enqueue(alert.Id);
+        return alert;
     }
 
-    public async Task<bool> ResolveAlertAsync(int id, string resolvedBy)
+    public async Task<Alert> ResolveAsync(int id, CancellationToken ct = default)
     {
-        var alert = await _alertRepository.GetByIdAsync(id);
-        if (alert == null) return false;
-
-        alert.IsResolved = true;
-        alert.ResolvedAt = DateTime.UtcNow;
-        alert.ResolvedBy = resolvedBy;
-
-        await _alertRepository.UpdateAsync(alert);
-        return true;
+        var alert = await GetByIdAsync(id, ct);
+        if (!alert.IsResolved)
+        {
+            alert.IsResolved = true;
+            alert.ResolvedAt = DateTime.UtcNow;
+            alert.ResolvedBy = currentUser.Name;
+            await db.SaveChangesAsync(ct);
+        }
+        return alert;
     }
 
-    public async Task<bool> DeleteAsync(int id)
+    public async Task<int> ResolveManyAsync(int? zoneId, CancellationToken ct = default)
     {
-        var alert = await _alertRepository.GetByIdAsync(id);
-        if (alert == null) return false;
+        var query = Scoped().Where(a => !a.IsResolved);
+        if (zoneId.HasValue) query = query.Where(a => a.ZoneId == zoneId);
+        var alerts = await query.ToListAsync(ct);
+        var now = DateTime.UtcNow;
+        foreach (var a in alerts)
+        {
+            a.IsResolved = true;
+            a.ResolvedAt = now;
+            a.ResolvedBy = currentUser.Name;
+        }
+        await db.SaveChangesAsync(ct);
+        return alerts.Count;
+    }
 
-        await _alertRepository.DeleteAsync(alert);
-        return true;
+    public async Task<AlertCountDto> CountUnresolvedAsync(int? farmId, CancellationToken ct = default)
+    {
+        var query = Scoped().Where(a => !a.IsResolved);
+        if (farmId.HasValue) query = query.Where(a => a.Zone!.FarmId == farmId);
+        var groups = await query.GroupBy(a => a.Severity)
+            .Select(g => new { Severity = g.Key, Count = g.Count() }).ToListAsync(ct);
+        int Get(AlertSeverity s) => groups.FirstOrDefault(g => g.Severity == s)?.Count ?? 0;
+        return new AlertCountDto
+        {
+            Info = Get(AlertSeverity.Info),
+            Warning = Get(AlertSeverity.Warning),
+            Critical = Get(AlertSeverity.Critical),
+            Total = groups.Sum(g => g.Count)
+        };
+    }
+
+    public async Task DeleteAsync(int id, CancellationToken ct = default)
+    {
+        db.Alerts.Remove(await GetByIdAsync(id, ct));
+        await db.SaveChangesAsync(ct);
     }
 }

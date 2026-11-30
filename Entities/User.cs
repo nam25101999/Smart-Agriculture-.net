@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
 
 namespace DemoDotNet.Entities;
 
@@ -16,8 +17,10 @@ public class User
     [MaxLength(150, ErrorMessage = "Email không được vượt quá 150 ký tự")]
     public string Email { get; set; } = string.Empty;
 
-    [Required(ErrorMessage = "Mật khẩu không được để trống")]
-    [MaxLength(255)] // Lưu hash password BCrypt (60 ký tự)
+    /// <summary>Hash BCrypt của mật khẩu</summary>
+    [JsonIgnore]
+    [Required]
+    [MaxLength(255)]
     public string Password { get; set; } = string.Empty;
 
     [Phone(ErrorMessage = "Số điện thoại không đúng định dạng")]
@@ -26,7 +29,7 @@ public class User
 
     [Required]
     [MaxLength(50)]
-    public string Role { get; set; } = "Farmer";
+    public string Role { get; set; } = Roles.Farmer;
 
     public bool IsActive { get; set; } = true;
 
@@ -34,6 +37,28 @@ public class User
 
     public DateTime? UpdatedAt { get; set; }
 
-    // Quan hệ: 1 User có thể quản lý nhiều Nông trại
+    public DateTime? LastLoginAt { get; set; }
+
+    // ----- Bảo mật đăng nhập -----
+    [JsonIgnore]
+    public int FailedLoginCount { get; set; }
+
+    [JsonIgnore]
+    public DateTime? LockoutEndAt { get; set; }
+
+    // ----- Tùy chọn nhận thông báo cảnh báo -----
+    public bool NotifyByEmail { get; set; } = true;
+
+    /// <summary>Chat ID Telegram để nhận cảnh báo (để trống = không nhận)</summary>
+    [MaxLength(50)]
+    public string? TelegramChatId { get; set; }
+
+    /// <summary>Chỉ gửi cảnh báo có mức độ từ mức này trở lên</summary>
+    public AlertSeverity NotifyMinSeverity { get; set; } = AlertSeverity.Warning;
+
+    [JsonIgnore]
     public ICollection<Farm> Farms { get; set; } = new List<Farm>();
+
+    [JsonIgnore]
+    public ICollection<RefreshToken> RefreshTokens { get; set; } = new List<RefreshToken>();
 }

@@ -1,0 +1,9 @@
+bin/
+obj/
+.vs/
+.git/
+tests/
+firmware/
+backups/
+.env
+*.user

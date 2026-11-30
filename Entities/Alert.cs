@@ -13,6 +13,8 @@ public class Alert
 
     public int? IotDeviceId { get; set; }
 
+    public AlertType AlertType { get; set; } = AlertType.Manual;
+
     [Required]
     [MaxLength(100)]
     public string Title { get; set; } = string.Empty;
@@ -32,7 +34,6 @@ public class Alert
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
-    // Navigation properties
     [JsonIgnore]
     public Zone? Zone { get; set; }
 

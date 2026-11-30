@@ -17,7 +17,7 @@ namespace Project.Farm.net.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "9.0.0")
+                .HasAnnotation("ProductVersion", "9.0.2")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -32,6 +32,9 @@ namespace Project.Farm.net.Migrations
 
                     b.Property<int>("ActuatorType")
                         .HasColumnType("int");
+
+                    b.Property<DateTime?>("AutoOffAt")
+                        .HasColumnType("datetime2");
 
                     b.Property<int>("ChannelPin")
                         .HasColumnType("int");
@@ -61,6 +64,41 @@ namespace Project.Farm.net.Migrations
                     b.ToTable("Actuators");
                 });
 
+            modelBuilder.Entity("DemoDotNet.Entities.ActuatorLog", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ActuatorId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<int>("Source")
+                        .HasColumnType("int");
+
+                    b.Property<string>("TriggeredBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<bool>("TurnedOn")
+                        .HasColumnType("bit");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActuatorId", "CreatedAt");
+
+                    b.ToTable("ActuatorLogs");
+                });
+
             modelBuilder.Entity("DemoDotNet.Entities.Alert", b =>
                 {
                     b.Property<int>("Id")
@@ -68,6 +106,9 @@ namespace Project.Farm.net.Migrations
                         .HasColumnType("int");
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AlertType")
+                        .HasColumnType("int");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
@@ -103,11 +144,68 @@ namespace Project.Farm.net.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CreatedAt");
+
                     b.HasIndex("IotDeviceId");
+
+                    b.HasIndex("ZoneId", "IsResolved", "AlertType");
+
+                    b.ToTable("Alerts");
+                });
+
+            modelBuilder.Entity("DemoDotNet.Entities.AutomationRule", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ActuatorId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CooldownMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("DurationMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsEnabled")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("LastTriggeredAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Metric")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("Operator")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("Threshold")
+                        .HasColumnType("decimal(10, 2)");
+
+                    b.Property<bool>("TurnOn")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("ZoneId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActuatorId");
 
                     b.HasIndex("ZoneId");
 
-                    b.ToTable("Alerts");
+                    b.ToTable("AutomationRules");
                 });
 
             modelBuilder.Entity("DemoDotNet.Entities.Crop", b =>
@@ -122,6 +220,13 @@ namespace Project.Farm.net.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int?>("GrowthDurationDays")
+                        .HasColumnType("int");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -131,6 +236,18 @@ namespace Project.Farm.net.Migrations
                         .HasColumnType("decimal(5, 2)");
 
                     b.Property<decimal>("OptimalHumidityMin")
+                        .HasColumnType("decimal(5, 2)");
+
+                    b.Property<decimal?>("OptimalPhMax")
+                        .HasColumnType("decimal(4, 2)");
+
+                    b.Property<decimal?>("OptimalPhMin")
+                        .HasColumnType("decimal(4, 2)");
+
+                    b.Property<decimal?>("OptimalSoilMoistureMax")
+                        .HasColumnType("decimal(5, 2)");
+
+                    b.Property<decimal?>("OptimalSoilMoistureMin")
                         .HasColumnType("decimal(5, 2)");
 
                     b.Property<decimal>("OptimalTempMax")
@@ -179,6 +296,55 @@ namespace Project.Farm.net.Migrations
                     b.HasIndex("UserId");
 
                     b.ToTable("Farms");
+                });
+
+            modelBuilder.Entity("DemoDotNet.Entities.FarmActivity", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ActivityType")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("Cost")
+                        .HasColumnType("decimal(18, 2)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Material")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime>("PerformedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("PerformedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("PlantingSeasonId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal?>("Quantity")
+                        .HasColumnType("decimal(12, 2)");
+
+                    b.Property<string>("Unit")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PlantingSeasonId");
+
+                    b.ToTable("FarmActivities");
                 });
 
             modelBuilder.Entity("DemoDotNet.Entities.HarvestRecord", b =>
@@ -232,6 +398,10 @@ namespace Project.Farm.net.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("ApiKeyHash")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
@@ -275,6 +445,51 @@ namespace Project.Farm.net.Migrations
                     b.ToTable("IotDevices");
                 });
 
+            modelBuilder.Entity("DemoDotNet.Entities.IrrigationLog", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ActuatorCount")
+                        .HasColumnType("int");
+
+                    b.Property<int>("DurationMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("IrrigationScheduleId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<DateTime>("PlannedEndAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Source")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("StartedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<decimal?>("WaterVolumeLiters")
+                        .HasColumnType("decimal(10, 2)");
+
+                    b.Property<int>("ZoneId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IrrigationScheduleId");
+
+                    b.HasIndex("ZoneId", "StartedAt");
+
+                    b.ToTable("IrrigationLogs");
+                });
+
             modelBuilder.Entity("DemoDotNet.Entities.IrrigationSchedule", b =>
                 {
                     b.Property<int>("Id")
@@ -303,6 +518,9 @@ namespace Project.Farm.net.Migrations
                     b.Property<DateTime?>("LastRunAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<decimal?>("SkipIfSoilMoistureAbove")
+                        .HasColumnType("decimal(5, 2)");
+
                     b.Property<TimeOnly>("StartTime")
                         .HasColumnType("time");
 
@@ -322,6 +540,77 @@ namespace Project.Farm.net.Migrations
                     b.HasIndex("ZoneId");
 
                     b.ToTable("IrrigationSchedules");
+                });
+
+            modelBuilder.Entity("DemoDotNet.Entities.NotificationLog", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("AlertId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Channel")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Error")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime>("SentAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("Success")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AlertId");
+
+                    b.HasIndex("SentAt");
+
+                    b.ToTable("NotificationLogs");
+                });
+
+            modelBuilder.Entity("DemoDotNet.Entities.PasswordResetToken", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<DateTime?>("UsedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique();
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("PasswordResetTokens");
                 });
 
             modelBuilder.Entity("DemoDotNet.Entities.PlantingSeason", b =>
@@ -350,6 +639,10 @@ namespace Project.Farm.net.Migrations
                     b.Property<DateTime?>("ExpectedHarvestDate")
                         .HasColumnType("datetime2");
 
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
                     b.Property<string>("SeasonCode")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -368,9 +661,47 @@ namespace Project.Farm.net.Migrations
 
                     b.HasIndex("CropId");
 
-                    b.HasIndex("ZoneId");
+                    b.HasIndex("SeasonCode")
+                        .IsUnique();
+
+                    b.HasIndex("ZoneId", "Status");
 
                     b.ToTable("PlantingSeasons");
+                });
+
+            modelBuilder.Entity("DemoDotNet.Entities.RefreshToken", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("RevokedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique();
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("RefreshTokens");
                 });
 
             modelBuilder.Entity("DemoDotNet.Entities.SensorData", b =>
@@ -380,6 +711,9 @@ namespace Project.Farm.net.Migrations
                         .HasColumnType("int");
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal?>("Co2Ppm")
+                        .HasColumnType("decimal(8, 2)");
 
                     b.Property<string>("DeviceCode")
                         .IsRequired()
@@ -391,6 +725,9 @@ namespace Project.Farm.net.Migrations
 
                     b.Property<int?>("IotDeviceId")
                         .HasColumnType("int");
+
+                    b.Property<decimal?>("LightLux")
+                        .HasColumnType("decimal(10, 2)");
 
                     b.Property<DateTime>("RecordedAt")
                         .HasColumnType("datetime2");
@@ -404,11 +741,16 @@ namespace Project.Farm.net.Migrations
                     b.Property<decimal>("Temperature")
                         .HasColumnType("decimal(5, 2)");
 
+                    b.Property<int?>("ZoneId")
+                        .HasColumnType("int");
+
                     b.HasKey("Id");
 
-                    b.HasIndex("IotDeviceId");
-
                     b.HasIndex("DeviceCode", "RecordedAt");
+
+                    b.HasIndex("IotDeviceId", "RecordedAt");
+
+                    b.HasIndex("ZoneId", "RecordedAt");
 
                     b.ToTable("SensorData");
                 });
@@ -429,6 +771,9 @@ namespace Project.Farm.net.Migrations
                         .HasMaxLength(150)
                         .HasColumnType("nvarchar(150)");
 
+                    b.Property<int>("FailedLoginCount")
+                        .HasColumnType("int");
+
                     b.Property<string>("FullName")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -436,6 +781,18 @@ namespace Project.Farm.net.Migrations
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
+
+                    b.Property<DateTime?>("LastLoginAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("LockoutEndAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("NotifyByEmail")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("NotifyMinSeverity")
+                        .HasColumnType("int");
 
                     b.Property<string>("Password")
                         .IsRequired()
@@ -448,6 +805,10 @@ namespace Project.Farm.net.Migrations
 
                     b.Property<string>("Role")
                         .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("TelegramChatId")
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
 
@@ -512,6 +873,17 @@ namespace Project.Farm.net.Migrations
                     b.Navigation("IotDevice");
                 });
 
+            modelBuilder.Entity("DemoDotNet.Entities.ActuatorLog", b =>
+                {
+                    b.HasOne("DemoDotNet.Entities.Actuator", "Actuator")
+                        .WithMany("Logs")
+                        .HasForeignKey("ActuatorId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Actuator");
+                });
+
             modelBuilder.Entity("DemoDotNet.Entities.Alert", b =>
                 {
                     b.HasOne("DemoDotNet.Entities.IotDevice", "IotDevice")
@@ -530,6 +902,25 @@ namespace Project.Farm.net.Migrations
                     b.Navigation("Zone");
                 });
 
+            modelBuilder.Entity("DemoDotNet.Entities.AutomationRule", b =>
+                {
+                    b.HasOne("DemoDotNet.Entities.Actuator", "Actuator")
+                        .WithMany()
+                        .HasForeignKey("ActuatorId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("DemoDotNet.Entities.Zone", "Zone")
+                        .WithMany("AutomationRules")
+                        .HasForeignKey("ZoneId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Actuator");
+
+                    b.Navigation("Zone");
+                });
+
             modelBuilder.Entity("DemoDotNet.Entities.Farm", b =>
                 {
                     b.HasOne("DemoDotNet.Entities.User", "User")
@@ -538,6 +929,17 @@ namespace Project.Farm.net.Migrations
                         .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("DemoDotNet.Entities.FarmActivity", b =>
+                {
+                    b.HasOne("DemoDotNet.Entities.PlantingSeason", "PlantingSeason")
+                        .WithMany("Activities")
+                        .HasForeignKey("PlantingSeasonId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("PlantingSeason");
                 });
 
             modelBuilder.Entity("DemoDotNet.Entities.HarvestRecord", b =>
@@ -562,6 +964,24 @@ namespace Project.Farm.net.Migrations
                     b.Navigation("Zone");
                 });
 
+            modelBuilder.Entity("DemoDotNet.Entities.IrrigationLog", b =>
+                {
+                    b.HasOne("DemoDotNet.Entities.IrrigationSchedule", "IrrigationSchedule")
+                        .WithMany()
+                        .HasForeignKey("IrrigationScheduleId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("DemoDotNet.Entities.Zone", "Zone")
+                        .WithMany()
+                        .HasForeignKey("ZoneId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("IrrigationSchedule");
+
+                    b.Navigation("Zone");
+                });
+
             modelBuilder.Entity("DemoDotNet.Entities.IrrigationSchedule", b =>
                 {
                     b.HasOne("DemoDotNet.Entities.Zone", "Zone")
@@ -571,6 +991,17 @@ namespace Project.Farm.net.Migrations
                         .IsRequired();
 
                     b.Navigation("Zone");
+                });
+
+            modelBuilder.Entity("DemoDotNet.Entities.PasswordResetToken", b =>
+                {
+                    b.HasOne("DemoDotNet.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("DemoDotNet.Entities.PlantingSeason", b =>
@@ -590,6 +1021,17 @@ namespace Project.Farm.net.Migrations
                     b.Navigation("Crop");
 
                     b.Navigation("Zone");
+                });
+
+            modelBuilder.Entity("DemoDotNet.Entities.RefreshToken", b =>
+                {
+                    b.HasOne("DemoDotNet.Entities.User", "User")
+                        .WithMany("RefreshTokens")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("DemoDotNet.Entities.SensorData", b =>
@@ -613,6 +1055,11 @@ namespace Project.Farm.net.Migrations
                     b.Navigation("Farm");
                 });
 
+            modelBuilder.Entity("DemoDotNet.Entities.Actuator", b =>
+                {
+                    b.Navigation("Logs");
+                });
+
             modelBuilder.Entity("DemoDotNet.Entities.Crop", b =>
                 {
                     b.Navigation("PlantingSeasons");
@@ -634,17 +1081,23 @@ namespace Project.Farm.net.Migrations
 
             modelBuilder.Entity("DemoDotNet.Entities.PlantingSeason", b =>
                 {
+                    b.Navigation("Activities");
+
                     b.Navigation("HarvestRecords");
                 });
 
             modelBuilder.Entity("DemoDotNet.Entities.User", b =>
                 {
                     b.Navigation("Farms");
+
+                    b.Navigation("RefreshTokens");
                 });
 
             modelBuilder.Entity("DemoDotNet.Entities.Zone", b =>
                 {
                     b.Navigation("Alerts");
+
+                    b.Navigation("AutomationRules");
 
                     b.Navigation("IotDevices");
 

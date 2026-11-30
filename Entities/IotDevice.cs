@@ -21,7 +21,7 @@ public class IotDevice
 
     public DeviceType DeviceType { get; set; } = DeviceType.SensorStation;
 
-    public DeviceStatus Status { get; set; } = DeviceStatus.Online;
+    public DeviceStatus Status { get; set; } = DeviceStatus.Offline;
 
     [MaxLength(50)]
     public string? IpAddress { get; set; }
@@ -31,9 +31,13 @@ public class IotDevice
 
     public DateTime? LastPingAt { get; set; }
 
+    /// <summary>SHA-256 của khóa API thiết bị (khóa gốc chỉ trả về 1 lần khi tạo/cấp lại)</summary>
+    [JsonIgnore]
+    [MaxLength(128)]
+    public string? ApiKeyHash { get; set; }
+
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
-    // Navigation properties
     [JsonIgnore]
     public Zone? Zone { get; set; }
 

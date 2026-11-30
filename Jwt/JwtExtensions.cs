@@ -1,5 +1,6 @@
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.IdentityModel.Tokens;
 
 namespace DemoDotNet.Jwt;
@@ -10,18 +11,18 @@ namespace DemoDotNet.Jwt;
 public static class JwtExtensions
 {
     /// <summary>
-    /// Đăng ký xác thực JWT Bearer, phân quyền Authorization và cấu hình IJwtService
+    /// Đăng ký xác thực JWT Bearer, phân quyền mặc định (mọi endpoint yêu cầu đăng nhập) và IJwtService
     /// </summary>
     public static IServiceCollection AddJwtAuthentication(this IServiceCollection services, IConfiguration configuration)
     {
-        // 1. Ánh xạ cấu hình JwtSettings từ appsettings.json
         var jwtSection = configuration.GetSection(JwtSettings.SectionName);
         services.Configure<JwtSettings>(jwtSection);
 
         var jwtSettings = jwtSection.Get<JwtSettings>() ?? new JwtSettings();
+        if (Encoding.UTF8.GetByteCount(jwtSettings.Secret) < 32)
+            throw new InvalidOperationException("JwtSettings:Secret phải dài tối thiểu 32 byte");
         var secretKey = Encoding.UTF8.GetBytes(jwtSettings.Secret);
 
-        // 2. Cấu hình Authentication JwtBearer
         services.AddAuthentication(options =>
         {
             options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
@@ -31,6 +32,7 @@ public static class JwtExtensions
         {
             options.RequireHttpsMetadata = false;
             options.SaveToken = true;
+            options.MapInboundClaims = true;
             options.TokenValidationParameters = new TokenValidationParameters
             {
                 ValidateIssuerSigningKey = true,
@@ -40,14 +42,26 @@ public static class JwtExtensions
                 ValidateAudience = true,
                 ValidAudience = jwtSettings.Audience,
                 ValidateLifetime = true,
-                ClockSkew = TimeSpan.Zero
+                ClockSkew = TimeSpan.FromSeconds(30)
+            };
+
+            // SignalR (WebSocket) không gửi được header Authorization => đọc token từ query string
+            options.Events = new JwtBearerEvents
+            {
+                OnMessageReceived = context =>
+                {
+                    var accessToken = context.Request.Query["access_token"];
+                    if (!string.IsNullOrEmpty(accessToken) && context.HttpContext.Request.Path.StartsWithSegments("/hubs"))
+                        context.Token = accessToken;
+                    return Task.CompletedTask;
+                }
             };
         });
 
-        // 3. Đăng ký Authorization
-        services.AddAuthorization();
+        // Mặc định mọi endpoint yêu cầu đăng nhập, trừ nơi gắn [AllowAnonymous]
+        services.AddAuthorizationBuilder()
+            .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
 
-        // 4. Đăng ký IJwtService
         services.AddScoped<IJwtService, JwtService>();
 
         return services;

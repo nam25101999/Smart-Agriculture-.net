@@ -1,131 +1,49 @@
+using DemoDotNet.Common;
 using DemoDotNet.DTOs;
+using DemoDotNet.Entities;
 using DemoDotNet.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace DemoDotNet.Controllers;
 
-/// <summary>
-/// Quản lý người dùng, tài khoản và xác thực mật khẩu
-/// </summary>
+/// <summary>Quản trị người dùng</summary>
 [ApiController]
-[Route("api/[controller]")]
+[Route("api/users")]
 [Produces("application/json")]
-public class UsersController : ControllerBase
+public class UsersController(IUserService users) : ControllerBase
 {
-    private readonly IUserService _userService;
-
-    public UsersController(IUserService userService)
-    {
-        _userService = userService;
-    }
-
-    /// <summary>
-    /// Lấy danh sách tất cả người dùng (yêu cầu đăng nhập)
-    /// </summary>
+    /// <summary>Danh sách người dùng (Admin)</summary>
     [HttpGet]
-    [Authorize]
-    [ProducesResponseType(typeof(IEnumerable<UserResponseDto>), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    public async Task<ActionResult<IEnumerable<UserResponseDto>>> GetAll()
-    {
-        var users = await _userService.GetAllAsync();
-        return Ok(users);
-    }
+    [Authorize(Roles = Roles.Admin)]
+    public async Task<ActionResult<PagedResult<UserResponseDto>>> GetAll([FromQuery] UserQuery query, CancellationToken ct) =>
+        Ok(await users.GetPagedAsync(query, ct));
 
-    /// <summary>
-    /// Lấy thông tin chi tiết 1 người dùng theo ID (yêu cầu đăng nhập)
-    /// </summary>
-    /// <param name="id">Mã định danh người dùng</param>
-    [HttpGet("{id}")]
-    [Authorize]
-    [ProducesResponseType(typeof(UserResponseDto), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<ActionResult<UserResponseDto>> GetById(int id)
-    {
-        var user = await _userService.GetByIdAsync(id);
-        if (user == null)
-        {
-            return NotFound(new { message = "Không tìm thấy người dùng!" });
-        }
-        return Ok(user);
-    }
+    /// <summary>Chi tiết người dùng (Admin hoặc chính mình)</summary>
+    [HttpGet("{id:int}")]
+    public async Task<ActionResult<UserResponseDto>> GetById(int id, CancellationToken ct) =>
+        Ok(await users.GetByIdAsync(id, ct));
 
-    /// <summary>
-    /// Đăng ký tài khoản mới (Mật khẩu tự động được mã hóa bằng BCrypt)
-    /// </summary>
+    /// <summary>Tạo tài khoản với vai trò tùy chọn (Admin)</summary>
     [HttpPost]
-    [AllowAnonymous]
-    [ProducesResponseType(typeof(UserResponseDto), StatusCodes.Status201Created)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    public async Task<ActionResult<UserResponseDto>> Create([FromBody] CreateUserDto dto)
+    [Authorize(Roles = Roles.Admin)]
+    public async Task<ActionResult<UserResponseDto>> Create(CreateUserDto dto, CancellationToken ct)
     {
-        try
-        {
-            var user = await _userService.RegisterAsync(dto);
-            return CreatedAtAction(nameof(GetById), new { id = user.Id }, user);
-        }
-        catch (InvalidOperationException ex)
-        {
-            return BadRequest(new { message = ex.Message });
-        }
+        var user = await users.CreateAsync(dto, ct);
+        return CreatedAtAction(nameof(GetById), new { id = user.Id }, user);
     }
 
-    /// <summary>
-    /// Đăng nhập tài khoản và nhận mã JSON Web Token (JWT Bearer Token)
-    /// </summary>
-    [HttpPost("login")]
-    [AllowAnonymous]
-    [ProducesResponseType(typeof(LoginResponseDto), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    public async Task<IActionResult> Login([FromBody] LoginRequestDto request)
+    /// <summary>Cập nhật thông tin (Admin hoặc chính mình; chỉ Admin đổi vai trò / khóa / đặt lại mật khẩu)</summary>
+    [HttpPut("{id:int}")]
+    public async Task<ActionResult<UserResponseDto>> Update(int id, UpdateUserDto dto, CancellationToken ct) =>
+        Ok(await users.UpdateAsync(id, dto, ct));
+
+    /// <summary>Xóa người dùng (Admin)</summary>
+    [HttpDelete("{id:int}")]
+    [Authorize(Roles = Roles.Admin)]
+    public async Task<IActionResult> Delete(int id, CancellationToken ct)
     {
-        var response = await _userService.LoginAsync(request);
-        if (response == null)
-        {
-            return Unauthorized(new { message = "Email hoặc mật khẩu không chính xác, hoặc tài khoản đã bị khóa!" });
-        }
-
-        return Ok(response);
-    }
-
-    /// <summary>
-    /// Cập nhật thông tin người dùng (yêu cầu đăng nhập)
-    /// </summary>
-    [HttpPut("{id}")]
-    [Authorize]
-    [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> Update(int id, [FromBody] UpdateUserDto dto)
-    {
-        bool success = await _userService.UpdateAsync(id, dto);
-        if (!success)
-        {
-            return NotFound(new { message = "Không tìm thấy người dùng!" });
-        }
-
-        return Ok(new { message = "Cập nhật thông tin thành công!" });
-    }
-
-    /// <summary>
-    /// Xóa người dùng theo ID (chỉ dành cho tài khoản Admin)
-    /// </summary>
-    [HttpDelete("{id}")]
-    [Authorize(Roles = "Admin")]
-    [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> Delete(int id)
-    {
-        bool success = await _userService.DeleteAsync(id);
-        if (!success)
-        {
-            return NotFound(new { message = "Không tìm thấy người dùng!" });
-        }
-
-        return Ok(new { message = "Đã xóa người dùng thành công!" });
+        await users.DeleteAsync(id, ct);
+        return NoContent();
     }
 }

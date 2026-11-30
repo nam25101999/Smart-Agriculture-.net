@@ -1,62 +1,110 @@
+using DemoDotNet.Common;
+using DemoDotNet.Data;
 using DemoDotNet.DTOs;
 using DemoDotNet.Entities;
-using DemoDotNet.Repositories;
+using Microsoft.EntityFrameworkCore;
 
 namespace DemoDotNet.Services;
 
-public class ActuatorService : IActuatorService
+public interface IActuatorService
 {
-    private readonly IRepository<Actuator> _actuatorRepository;
+    Task<PagedResult<Actuator>> GetPagedAsync(ActuatorQuery query, CancellationToken ct = default);
+    Task<Actuator> GetByIdAsync(int id, CancellationToken ct = default);
+    Task<Actuator> CreateAsync(CreateActuatorDto dto, CancellationToken ct = default);
+    Task<Actuator> UpdateAsync(int id, UpdateActuatorDto dto, CancellationToken ct = default);
+    Task<Actuator> ControlAsync(int id, ControlActuatorDto dto, CancellationToken ct = default);
+    Task<Actuator> ToggleAsync(int id, CancellationToken ct = default);
+    Task<PagedResult<ActuatorLog>> GetLogsAsync(int id, PagedQuery paging, CancellationToken ct = default);
+    Task DeleteAsync(int id, CancellationToken ct = default);
+}
 
-    public ActuatorService(IRepository<Actuator> actuatorRepository)
+public class ActuatorService(
+    AppDbContext db,
+    IAccessService access,
+    IActuatorControlService control,
+    ICurrentUser currentUser) : IActuatorService
+{
+    public async Task<PagedResult<Actuator>> GetPagedAsync(ActuatorQuery q, CancellationToken ct = default)
     {
-        _actuatorRepository = actuatorRepository;
+        var query = access.Actuators().AsNoTracking();
+        if (q.ZoneId.HasValue) query = query.Where(a => a.IotDevice!.ZoneId == q.ZoneId);
+        if (q.DeviceId.HasValue) query = query.Where(a => a.IotDeviceId == q.DeviceId);
+        if (q.ActuatorType.HasValue) query = query.Where(a => a.ActuatorType == q.ActuatorType);
+        if (q.IsActive.HasValue) query = query.Where(a => a.IsActive == q.IsActive);
+        return await query.OrderBy(a => a.Id).ToPagedAsync(q, ct);
     }
 
-    public async Task<IEnumerable<Actuator>> GetAllAsync()
-    {
-        return await _actuatorRepository.GetAllAsync();
-    }
+    public Task<Actuator> GetByIdAsync(int id, CancellationToken ct = default) => access.GetActuatorAsync(id, ct);
 
-    public async Task<Actuator?> GetByIdAsync(int id)
+    public async Task<Actuator> CreateAsync(CreateActuatorDto dto, CancellationToken ct = default)
     {
-        return await _actuatorRepository.GetByIdAsync(id);
-    }
+        var device = await access.GetDeviceAsync(dto.IotDeviceId, ct);
+        if (device.DeviceType == DeviceType.SensorStation)
+            throw new BadRequestException("Thiết bị chấp hành phải gắn vào bộ điều khiển (ActuatorController) hoặc Gateway");
+        await EnsurePinFreeAsync(device.Id, dto.ChannelPin, null, ct);
 
-    public async Task<Actuator> CreateAsync(CreateActuatorDto dto)
-    {
         var actuator = new Actuator
         {
-            IotDeviceId = dto.IotDeviceId,
-            Name = dto.Name,
+            IotDeviceId = device.Id,
+            Name = dto.Name.Trim(),
             ActuatorType = dto.ActuatorType,
             ChannelPin = dto.ChannelPin,
-            IsActive = dto.IsActive,
-            Description = dto.Description,
-            LastTriggeredAt = DateTime.UtcNow
+            IsActive = false,
+            Description = dto.Description
         };
-
-        return await _actuatorRepository.AddAsync(actuator);
+        db.Actuators.Add(actuator);
+        await db.SaveChangesAsync(ct);
+        return actuator;
     }
 
-    public async Task<bool> ToggleStatusAsync(int id)
+    public async Task<Actuator> UpdateAsync(int id, UpdateActuatorDto dto, CancellationToken ct = default)
     {
-        var actuator = await _actuatorRepository.GetByIdAsync(id);
-        if (actuator == null) return false;
-
-        actuator.IsActive = !actuator.IsActive;
-        actuator.LastTriggeredAt = DateTime.UtcNow;
-
-        await _actuatorRepository.UpdateAsync(actuator);
-        return true;
+        var actuator = await access.GetActuatorAsync(id, ct);
+        await EnsurePinFreeAsync(actuator.IotDeviceId, dto.ChannelPin, id, ct);
+        actuator.Name = dto.Name.Trim();
+        actuator.ActuatorType = dto.ActuatorType;
+        actuator.ChannelPin = dto.ChannelPin;
+        actuator.Description = dto.Description;
+        await db.SaveChangesAsync(ct);
+        return actuator;
     }
 
-    public async Task<bool> DeleteAsync(int id)
+    public async Task<Actuator> ControlAsync(int id, ControlActuatorDto dto, CancellationToken ct = default)
     {
-        var actuator = await _actuatorRepository.GetByIdAsync(id);
-        if (actuator == null) return false;
+        var actuator = await access.GetActuatorAsync(id, ct);
+        var deviceStatus = await db.IotDevices.Where(d => d.Id == actuator.IotDeviceId).Select(d => d.Status).FirstAsync(ct);
+        if (dto.TurnOn && deviceStatus == DeviceStatus.Maintenance)
+            throw new BadRequestException("Bộ điều khiển đang bảo trì, không thể bật thiết bị");
 
-        await _actuatorRepository.DeleteAsync(actuator);
-        return true;
+        await control.SetStateAsync(actuator, dto.TurnOn, CommandSource.Manual, currentUser.Name,
+            dto.Reason ?? "Điều khiển thủ công", dto.TurnOn ? dto.DurationMinutes : null, ct);
+        return actuator;
+    }
+
+    public async Task<Actuator> ToggleAsync(int id, CancellationToken ct = default)
+    {
+        var actuator = await access.GetActuatorAsync(id, ct);
+        return await ControlAsync(id, new ControlActuatorDto { TurnOn = !actuator.IsActive }, ct);
+    }
+
+    public async Task<PagedResult<ActuatorLog>> GetLogsAsync(int id, PagedQuery paging, CancellationToken ct = default)
+    {
+        await access.GetActuatorAsync(id, ct);
+        return await db.ActuatorLogs.AsNoTracking().Where(l => l.ActuatorId == id)
+            .OrderByDescending(l => l.CreatedAt).ToPagedAsync(paging, ct);
+    }
+
+    public async Task DeleteAsync(int id, CancellationToken ct = default)
+    {
+        var actuator = await access.GetActuatorAsync(id, ct);
+        db.AutomationRules.RemoveRange(await db.AutomationRules.Where(r => r.ActuatorId == id).ToListAsync(ct));
+        db.Actuators.Remove(actuator);
+        await db.SaveChangesAsync(ct);
+    }
+
+    private async Task EnsurePinFreeAsync(int deviceId, int pin, int? excludeId, CancellationToken ct)
+    {
+        if (await db.Actuators.AnyAsync(a => a.IotDeviceId == deviceId && a.ChannelPin == pin && a.Id != excludeId, ct))
+            throw new ConflictException($"Kênh/chân {pin} của bộ điều khiển đã được sử dụng");
     }
 }

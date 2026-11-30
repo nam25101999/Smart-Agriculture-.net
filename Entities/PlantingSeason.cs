@@ -31,13 +31,15 @@ public class PlantingSeason
     [Column(TypeName = "decimal(18, 2)")]
     public decimal EstimatedYieldKg { get; set; }
 
-    // Sản lượng thực tế đạt được (kg)
+    // Sản lượng thực tế đạt được (kg) = tổng các đợt thu hoạch
     [Column(TypeName = "decimal(18, 2)")]
     public decimal ActualYieldKg { get; set; }
 
+    [MaxLength(500)]
+    public string? Notes { get; set; }
+
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
-    // Navigation properties
     [JsonIgnore]
     public Zone? Zone { get; set; }
 
@@ -46,4 +48,7 @@ public class PlantingSeason
 
     [JsonIgnore]
     public ICollection<HarvestRecord> HarvestRecords { get; set; } = new List<HarvestRecord>();
+
+    [JsonIgnore]
+    public ICollection<FarmActivity> Activities { get; set; } = new List<FarmActivity>();
 }

@@ -19,14 +19,19 @@ public class Actuator
 
     public int ChannelPin { get; set; } // Kênh Relay hoặc chân GPIO điều khiển
 
-    public bool IsActive { get; set; } // Trạng thái Bật/Tắt
+    public bool IsActive { get; set; } // Trạng thái Bật/Tắt mong muốn
 
     public DateTime? LastTriggeredAt { get; set; }
+
+    /// <summary>Thời điểm hệ thống tự tắt (dùng cho tưới theo lịch / bật có thời hạn)</summary>
+    public DateTime? AutoOffAt { get; set; }
 
     [MaxLength(255)]
     public string? Description { get; set; }
 
-    // Navigation property
     [JsonIgnore]
     public IotDevice? IotDevice { get; set; }
+
+    [JsonIgnore]
+    public ICollection<ActuatorLog> Logs { get; set; } = new List<ActuatorLog>();
 }

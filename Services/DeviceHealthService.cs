@@ -1,0 +1,61 @@
+using DemoDotNet.Common;
+using DemoDotNet.Data;
+using DemoDotNet.Entities;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+
+namespace DemoDotNet.Services;
+
+public interface IDeviceHealthService
+{
+    /// <summary>Đánh dấu Offline các thiết bị mất heartbeat và sinh cảnh báo. Trả về số thiết bị bị đánh dấu.</summary>
+    Task<int> CheckOfflineDevicesAsync(DateTime utcNow, CancellationToken ct = default);
+}
+
+public class DeviceHealthService(
+    AppDbContext db,
+    IAlertRaiser alertRaiser,
+    IRealtimeNotifier notifier,
+    INotificationQueue notificationQueue,
+    IOptions<SmartFarmOptions> options,
+    ILogger<DeviceHealthService> logger) : IDeviceHealthService
+{
+    public async Task<int> CheckOfflineDevicesAsync(DateTime utcNow, CancellationToken ct = default)
+    {
+        var threshold = utcNow.AddMinutes(-options.Value.DeviceOfflineAfterMinutes);
+
+        var stale = await db.IotDevices
+            .Include(d => d.Zone)
+            .Where(d => d.Status == DeviceStatus.Online && (d.LastPingAt == null || d.LastPingAt < threshold))
+            .ToListAsync(ct);
+
+        var alerts = new List<(int FarmId, Alert Alert)>();
+        foreach (var d in stale)
+        {
+            d.Status = DeviceStatus.Offline;
+
+            var lastSeen = d.LastPingAt.HasValue ? $"lần cuối {d.LastPingAt:yyyy-MM-dd HH:mm} UTC" : "chưa từng kết nối";
+            var alert = await alertRaiser.RaiseAsync(d.ZoneId, d.Id, AlertType.DeviceOffline, AlertSeverity.Critical,
+                $"Mất kết nối: {d.Name}",
+                $"Thiết bị {d.DeviceCode} ({d.Name}) không gửi tín hiệu quá {options.Value.DeviceOfflineAfterMinutes} phút ({lastSeen}).",
+                utcNow, ct);
+            if (alert != null && d.Zone != null) alerts.Add((d.Zone.FarmId, alert));
+        }
+
+        if (stale.Count == 0) return 0;
+
+        await db.SaveChangesAsync(ct);
+        logger.LogWarning("{Count} device(s) marked offline", stale.Count);
+
+        foreach (var d in stale.Where(d => d.Zone != null))
+            await notifier.PublishAsync(d.Zone!.FarmId, RealtimeEvents.DeviceStatusChanged,
+                new { d.Id, d.DeviceCode, d.Status }, ct);
+        foreach (var (farmId, alert) in alerts)
+        {
+            await notifier.PublishAsync(farmId, RealtimeEvents.AlertCreated, alert, ct);
+            notificationQueue.Enqueue(alert.Id);
+        }
+
+        return stale.Count;
+    }
+}

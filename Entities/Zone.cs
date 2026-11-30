@@ -18,7 +18,6 @@ public class Zone
 
     public ZoneType ZoneType { get; set; } = ZoneType.Greenhouse;
 
-    // Diện tích m2: kiểu decimal(18, 2)
     [Column(TypeName = "decimal(18, 2)")]
     [Range(0.01, 10000000, ErrorMessage = "Diện tích phải lớn hơn 0")]
     public decimal AreaM2 { get; set; }
@@ -30,7 +29,6 @@ public class Zone
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
-    // Navigation properties
     [JsonIgnore]
     public Farm? Farm { get; set; }
 
@@ -45,4 +43,7 @@ public class Zone
 
     [JsonIgnore]
     public ICollection<Alert> Alerts { get; set; } = new List<Alert>();
+
+    [JsonIgnore]
+    public ICollection<AutomationRule> AutomationRules { get; set; } = new List<AutomationRule>();
 }
