@@ -5,8 +5,10 @@ import AppLayout from './components/AppLayout';
 import { Loading } from './components/ui';
 import ForgotPasswordPage from './pages/auth/ForgotPasswordPage';
 import LoginPage from './pages/auth/LoginPage';
+import RegisterPage from './pages/auth/RegisterPage';
 import ResetPasswordPage from './pages/auth/ResetPasswordPage';
 
+const LandingPage = lazy(() => import('./pages/landing/LandingPage'));
 const DashboardPage = lazy(() => import('./pages/DashboardPage'));
 const FarmsPage = lazy(() => import('./pages/farms/FarmsPage'));
 const FarmDetailPage = lazy(() => import('./pages/farms/FarmDetailPage'));
@@ -24,7 +26,11 @@ const ProfilePage = lazy(() => import('./pages/ProfilePage'));
 function RequireAuth({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const location = useLocation();
-  if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  if (!user) {
+    // Khách vào trang chủ thấy trang giới thiệu; các trang khác thì chuyển sang đăng nhập
+    if (location.pathname === '/') return <LandingPage />;
+    return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  }
   return <>{children}</>;
 }
 
@@ -34,6 +40,8 @@ export default function App() {
     <Suspense fallback={<Loading h={320} />}>
       <Routes>
         <Route path="/login" element={user ? <Navigate to="/" replace /> : <LoginPage />} />
+        <Route path="/register" element={user ? <Navigate to="/" replace /> : <RegisterPage />} />
+        <Route path="/gioi-thieu" element={<LandingPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route element={<RequireAuth><AppLayout /></RequireAuth>}>

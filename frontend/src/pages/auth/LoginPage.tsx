@@ -1,4 +1,4 @@
-import { Alert, Anchor, Button, Group, PasswordInput, Stack, TextInput } from '@mantine/core';
+import { Alert, Anchor, Button, Group, PasswordInput, Stack, Text, TextInput } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { IconAlertTriangle, IconLock, IconMail } from '@tabler/icons-react';
 import { useState } from 'react';
@@ -46,6 +46,9 @@ export default function LoginPage() {
           </Group>
           {error && <Alert color="red" variant="light" icon={<IconAlertTriangle size={18} />}>{error}</Alert>}
           <Button type="submit" size="md" loading={busy} fullWidth>Đăng nhập</Button>
+          <Text ta="center" fz="sm" c="dimmed">
+            Chưa có tài khoản? <Anchor component={Link} to="/register" fz="sm">Đăng ký miễn phí</Anchor>
+          </Text>
         </Stack>
       </form>
     </AuthLayout>
