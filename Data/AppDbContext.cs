@@ -9,6 +9,7 @@ public class AppDbContext : DbContext
     private readonly IAuditContext? _audit;
     private bool _writingAudit;
 
+    /// <param name="options">Cấu hình EF Core</param>
     /// <param name="audit">Người thao tác hiện tại; null = không ghi nhật ký thao tác (ví dụ khi tạo migration)</param>
     public AppDbContext(DbContextOptions<AppDbContext> options, IAuditContext? audit = null) : base(options)
     {

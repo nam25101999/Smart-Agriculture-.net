@@ -133,7 +133,7 @@ builder.Services.Configure<ForwardedHeadersOptions>(o =>
     if (config.GetValue("ReverseProxy:TrustAll", false))
     {
         // Chỉ bật khi API KHÔNG mở trực tiếp ra Internet (chỉ proxy truy cập được)
-        o.KnownNetworks.Clear();
+        o.KnownIPNetworks.Clear();
         o.KnownProxies.Clear();
     }
 });
