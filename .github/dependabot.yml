@@ -1,0 +1,27 @@
+# Tự động mở pull request khi có bản cập nhật / bản vá bảo mật cho thư viện
+version: 2
+updates:
+  - package-ecosystem: nuget
+    directories: [ "/", "/tests/Project.Farm.Tests" ]
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      microsoft:
+        patterns: [ "Microsoft.*", "System.*" ]
+      test:
+        patterns: [ "xunit*", "Microsoft.NET.Test.Sdk" ]
+
+  - package-ecosystem: docker
+    directory: "/"
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: [ "*" ]

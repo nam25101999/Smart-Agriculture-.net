@@ -20,6 +20,8 @@ services:
     # Không mở cổng 1433 ra ngoài
 
   api:
+    # CD đặt API_IMAGE = ghcr.io/<owner>/<repo>:<sha> (xem deploy/deploy.sh); để trống = build tại máy chủ
+    image: ${API_IMAGE:-smartfarm-api:local}
     build: .
     restart: unless-stopped
     depends_on:
@@ -32,6 +34,7 @@ services:
       Bootstrap__AdminEmail: "${ADMIN_EMAIL}"
       Bootstrap__AdminPassword: "${ADMIN_PASSWORD}"
       Security__FrontendUrl: "${FRONTEND_URL:-https://${DOMAIN}}"
+      Traceability__PublicBaseUrl: "${PUBLIC_BASE_URL:-https://${DOMAIN}}"
       Cors__AllowedOrigins__0: "${FRONTEND_URL:-https://${DOMAIN}}"
       Smtp__Host: "${SMTP_HOST}"
       Smtp__Port: "${SMTP_PORT:-587}"
