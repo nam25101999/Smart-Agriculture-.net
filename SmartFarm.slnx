@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/SmartFarm.Api/SmartFarm.Api.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/SmartFarm.Tests/SmartFarm.Tests.csproj" />
+  </Folder>
+</Solution>

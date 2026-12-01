@@ -1,11 +1,20 @@
-name: CI
+name: CI / CD
 
 on:
   push:
     branches: [ main, master ]
   pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
 
 jobs:
+  # ---------------------------------------------------------------- Build + test
   build-test:
     runs-on: ubuntu-latest
     steps:
@@ -16,18 +25,29 @@ jobs:
           dotnet-version: '10.0.x'
 
       - name: Restore
-        run: dotnet restore Projectdotnet.slnx
+        run: dotnet restore SmartFarm.slnx
 
       - name: Build
-        run: dotnet build Projectdotnet.slnx -c Release --no-restore
+        run: dotnet build SmartFarm.slnx -c Release --no-restore
 
       - name: Test
-        run: dotnet test Projectdotnet.slnx -c Release --no-build --logger trx --results-directory TestResults
+        run: dotnet test SmartFarm.slnx -c Release --no-build --logger trx --results-directory TestResults
 
       - name: Check migrations are up to date
         run: |
-          dotnet tool install --global dotnet-ef
-          dotnet ef migrations has-pending-model-changes --project Project.Farm.net.csproj -c Release --no-build
+          dotnet tool install --global dotnet-ef --version 10.0.15
+          dotnet ef migrations has-pending-model-changes --project src/SmartFarm.Api/SmartFarm.Api.csproj --configuration Release --no-build
+
+      - name: Check vulnerable NuGet packages
+        run: |
+          dotnet list SmartFarm.slnx package --vulnerable --include-transitive 2>&1 | tee vulnerable.txt
+          if grep -q -E "Critical|High" vulnerable.txt; then
+            echo "::error::Có package NuGet chứa lỗ hổng mức High/Critical"
+            exit 1
+          fi
+
+      - name: Lint shell scripts
+        run: shellcheck deploy/*.sh
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -35,10 +55,126 @@ jobs:
           name: test-results
           path: TestResults
 
-  docker:
+  # ---------------------------------------------------------------- Giao diện web (React)
+  frontend:
     runs-on: ubuntu-latest
-    needs: build-test
+    defaults:
+      run:
+        working-directory: frontend
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm audit --audit-level=high --omit=dev
+      - run: npm run build
+
+  # ---------------------------------------------------------------- App mobile (Expo)
+  mobile:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - name: Bundle JS (Android)
+        run: npx expo export --platform android --output-dir dist
+        env:
+          CI: 1
+
+  # ---------------------------------------------------------------- Docker image + quét lỗ hổng
+  docker:
+    runs-on: ubuntu-latest
+    needs: [ build-test, frontend ]
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image: ${{ steps.meta.outputs.image }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Image name
+        id: meta
+        # Tên image Docker chỉ cho phép chữ thường, số và dấu phân cách đơn
+        # (vd. "Smart-Agriculture-.net" => "smart-agriculture-net")
+        run: |
+          NAME=$(echo "${GITHUB_REPOSITORY,,}" | sed -E 's#[^a-z0-9/]+#-#g; s#-+/#/#g; s#/-+#/#g; s#-+$##')
+          echo "image=ghcr.io/${NAME}:${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
+
       - name: Build image
-        run: docker build -t smartfarm-api:${{ github.sha }} .
+        run: docker build -t "${{ steps.meta.outputs.image }}" .
+
+      - name: Scan image (Trivy)
+        # Chạy Trivy bằng image chính thức (không phụ thuộc action bên thứ ba)
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.57.1 \
+            image --severity CRITICAL,HIGH --ignore-unfixed --exit-code 1 --no-progress \
+            "${{ steps.meta.outputs.image }}"
+
+      - name: Push to GitHub Container Registry
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          IMAGE="${{ steps.meta.outputs.image }}"
+          LATEST="${IMAGE%:*}:latest"
+          docker tag "$IMAGE" "$LATEST"
+          docker push "$IMAGE"
+          docker push "$LATEST"
+
+  # ---------------------------------------------------------------- Triển khai lên VPS qua SSH
+  # Cần các secret của environment "production": DEPLOY_HOST, DEPLOY_USER, DEPLOY_SSH_KEY, DEPLOY_KNOWN_HOSTS,
+  # (tùy chọn) DEPLOY_PATH, DEPLOY_PORT. Chưa khai báo DEPLOY_HOST thì bước này tự bỏ qua.
+  deploy:
+    runs-on: ubuntu-latest
+    needs: docker
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
+    environment: production
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    env:
+      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+      DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+      DEPLOY_PATH: ${{ secrets.DEPLOY_PATH || '/opt/smartfarm' }}
+      DEPLOY_PORT: ${{ secrets.DEPLOY_PORT || '22' }}
+      IMAGE: ${{ needs.docker.outputs.image }}
+    steps:
+      - uses: actions/checkout@v4
+        if: env.DEPLOY_HOST != ''
+
+      - name: Skip (chưa cấu hình máy chủ)
+        if: env.DEPLOY_HOST == ''
+        run: echo "::notice::Chưa có secret DEPLOY_HOST – bỏ qua triển khai. Xem docs/DEPLOYMENT.md."
+
+      - name: Set up SSH
+        if: env.DEPLOY_HOST != ''
+        run: |
+          install -m 700 -d ~/.ssh
+          echo "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          echo "${{ secrets.DEPLOY_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+
+      - name: Copy deployment files
+        if: env.DEPLOY_HOST != ''
+        run: |
+          scp -i ~/.ssh/id_deploy -P "$DEPLOY_PORT" -o StrictHostKeyChecking=yes \
+            docker-compose.prod.yml "$DEPLOY_USER@$DEPLOY_HOST:$DEPLOY_PATH/"
+          scp -i ~/.ssh/id_deploy -P "$DEPLOY_PORT" -o StrictHostKeyChecking=yes \
+            deploy/Caddyfile deploy/backup-db.sh deploy/deploy.sh "$DEPLOY_USER@$DEPLOY_HOST:$DEPLOY_PATH/deploy/"
+
+      - name: Deploy
+        if: env.DEPLOY_HOST != ''
+        run: |
+          ssh -i ~/.ssh/id_deploy -p "$DEPLOY_PORT" -o StrictHostKeyChecking=yes "$DEPLOY_USER@$DEPLOY_HOST" \
+            "cd '$DEPLOY_PATH' && chmod +x deploy/*.sh && ./deploy/deploy.sh '$IMAGE'"

@@ -1,0 +1,52 @@
+# Tự động mở pull request khi có bản cập nhật / bản vá bảo mật cho thư viện
+version: 2
+updates:
+  - package-ecosystem: nuget
+    directories: [ "/src/SmartFarm.Api", "/tests/SmartFarm.Tests" ]
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      microsoft:
+        patterns: [ "Microsoft.*", "System.*" ]
+      test:
+        patterns: [ "xunit*", "Microsoft.NET.Test.Sdk" ]
+
+  - package-ecosystem: npm
+    directory: "/frontend"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      web:
+        patterns: [ "*" ]
+
+  - package-ecosystem: npm
+    directory: "/mobile"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 3
+    # Phiên bản Expo / React Native phải khớp nhau: nâng SDK bằng `npx expo install expo@latest --fix`
+    ignore:
+      - dependency-name: "expo*"
+        update-types: [ "version-update:semver-major" ]
+      - dependency-name: "react-native*"
+        update-types: [ "version-update:semver-major", "version-update:semver-minor" ]
+      - dependency-name: "react"
+        update-types: [ "version-update:semver-major", "version-update:semver-minor" ]
+      - dependency-name: "react-dom"
+        update-types: [ "version-update:semver-major", "version-update:semver-minor" ]
+
+  - package-ecosystem: docker
+    directory: "/"
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: [ "*" ]

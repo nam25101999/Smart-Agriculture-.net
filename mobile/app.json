@@ -1,0 +1,37 @@
+{
+  "expo": {
+    "name": "Smart Farm",
+    "slug": "smart-farm",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "vn.smartfarm.app"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F2E6",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "package": "vn.smartfarm.app"
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-secure-store",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Chọn ảnh khu vực canh tác để tải lên nông trại.",
+          "cameraPermission": "Chụp ảnh khu vực canh tác để lưu vào nhật ký nông trại."
+        }
+      ]
+    ]
+  }
+}

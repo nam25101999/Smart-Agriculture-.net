@@ -1,9 +1,16 @@
-bin/
-obj/
-.vs/
+# Áp dụng ở mọi cấp thư mục (src/SmartFarm.Api/bin, frontend/node_modules...)
+**/bin/
+**/obj/
+**/node_modules/
+**/wwwroot/
+**/uploads/
+**/.vs/
+**/*.user
 .git/
+.github/
 tests/
+mobile/
 firmware/
 backups/
+docs/
 .env
-*.user
