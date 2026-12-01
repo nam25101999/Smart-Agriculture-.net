@@ -7,6 +7,8 @@ public static class ServiceRegistration
     /// <summary>Đăng ký toàn bộ service nghiệp vụ (dùng chung cho API và test)</summary>
     public static IServiceCollection AddSmartFarmServices(this IServiceCollection services)
     {
+        services.AddScoped<IAuditContext, AuditContext>();
+        services.AddScoped<IAuditLogService, AuditLogService>();
         services.AddScoped<IAccessService, AccessService>();
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IUserService, UserService>();
@@ -28,6 +30,12 @@ public static class ServiceRegistration
         services.AddScoped<ISensorProcessingService, SensorProcessingService>();
         services.AddScoped<IDeviceHealthService, DeviceHealthService>();
         services.AddScoped<IDashboardService, DashboardService>();
+        services.AddScoped<IReportService, ReportService>();
+        services.AddScoped<ITraceabilityService, TraceabilityService>();
+
+        // Dự báo thời tiết (Open-Meteo)
+        services.AddMemoryCache();
+        services.AddHttpClient<IWeatherService, OpenMeteoWeatherService>(c => c.Timeout = TimeSpan.FromSeconds(10));
 
         // File tải lên (ảnh + tài liệu)
         services.AddSingleton<IFileStorage, LocalFileStorage>();

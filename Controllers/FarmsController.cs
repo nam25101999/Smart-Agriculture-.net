@@ -24,6 +24,11 @@ public class FarmsController(IFarmService farms) : ControllerBase
     public async Task<ActionResult<FarmSummaryDto>> Summary(int id, CancellationToken ct) =>
         Ok(await farms.GetSummaryAsync(id, ct));
 
+    /// <summary>Dự báo thời tiết tại nông trại (hiện tại, 48 giờ tới, 7 ngày tới) – cần có tọa độ</summary>
+    [HttpGet("{id:int}/weather")]
+    public async Task<ActionResult<WeatherForecastDto>> Weather(int id, CancellationToken ct) =>
+        Ok(await farms.GetWeatherAsync(id, ct));
+
     [HttpPost]
     public async Task<ActionResult<Farm>> Create(CreateFarmDto dto, CancellationToken ct)
     {

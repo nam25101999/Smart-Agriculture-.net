@@ -307,6 +307,10 @@ public class CreateIrrigationScheduleDto
     [Range(0, 100)]
     public decimal? SkipIfSoilMoistureAbove { get; set; }
 
+    /// <summary>Hoãn tưới nếu mưa (vài giờ qua + dự báo sắp tới) từ X mm trở lên. Chỉ cho khu vực ngoài trời.</summary>
+    [Range(0, 500)]
+    public decimal? SkipIfRainMm { get; set; }
+
     public bool IsAutomated { get; set; } = true;
 }
 

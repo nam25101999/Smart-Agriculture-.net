@@ -34,7 +34,7 @@ public sealed class TestHost : IDisposable
     public IServiceProvider Services => _scope.ServiceProvider;
     public AppDbContext Db => Services.GetRequiredService<AppDbContext>();
 
-    public TestHost(Action<SmartFarmOptions>? configure = null)
+    public TestHost(Action<SmartFarmOptions>? configure = null, Action<IServiceCollection>? configureServices = null)
     {
         var services = new ServiceCollection();
         var dbName = Guid.NewGuid().ToString();
@@ -51,6 +51,7 @@ public sealed class TestHost : IDisposable
         services.AddSingleton<IRealtimeNotifier, NullRealtimeNotifier>();
         services.Configure<UploadOptions>(o => o.RootPath = UploadRoot);
         services.AddSmartFarmServices();
+        configureServices?.Invoke(services);
 
         _root = services.BuildServiceProvider();
         _scope = _root.CreateScope();

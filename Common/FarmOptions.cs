@@ -29,3 +29,22 @@ public class SmartFarmOptions
         catch { return TimeZoneInfo.CreateCustomTimeZone("UTC+7", TimeSpan.FromHours(7), "UTC+7", "UTC+7"); }
     }
 }
+
+/// <summary>Dự báo thời tiết ("Weather"), mặc định dùng Open-Meteo (miễn phí, không cần API key)</summary>
+public class WeatherOptions
+{
+    public const string SectionName = "Weather";
+
+    public bool Enabled { get; set; } = true;
+
+    public string BaseUrl { get; set; } = "https://api.open-meteo.com/v1/forecast";
+
+    /// <summary>Lưu đệm kết quả dự báo cho mỗi tọa độ (phút)</summary>
+    public int CacheMinutes { get; set; } = 30;
+
+    /// <summary>Tính lượng mưa đã rơi trong N giờ trước lượt tưới</summary>
+    public int RainLookbackHours { get; set; } = 3;
+
+    /// <summary>Tính lượng mưa dự báo trong N giờ sau lượt tưới</summary>
+    public int RainLookaheadHours { get; set; } = 6;
+}

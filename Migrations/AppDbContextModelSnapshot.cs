@@ -153,6 +153,56 @@ namespace Project.Farm.net.Migrations
                     b.ToTable("Alerts");
                 });
 
+            modelBuilder.Entity("DemoDotNet.Entities.AuditLog", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Changes")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("EntityId")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("EntityType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("IpAddress")
+                        .HasMaxLength(45)
+                        .HasColumnType("nvarchar(45)");
+
+                    b.Property<int?>("UserId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("UserName")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedAt");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("EntityType", "EntityId");
+
+                    b.ToTable("AuditLogs");
+                });
+
             modelBuilder.Entity("DemoDotNet.Entities.AutomationRule", b =>
                 {
                     b.Property<int>("Id")
@@ -275,10 +325,16 @@ namespace Project.Farm.net.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<decimal?>("Latitude")
+                        .HasColumnType("decimal(9, 6)");
+
                     b.Property<string>("Location")
                         .IsRequired()
                         .HasMaxLength(255)
                         .HasColumnType("nvarchar(255)");
+
+                    b.Property<decimal?>("Longitude")
+                        .HasColumnType("decimal(9, 6)");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -434,12 +490,20 @@ namespace Project.Farm.net.Migrations
                     b.Property<decimal>("QuantityKg")
                         .HasColumnType("decimal(18, 2)");
 
+                    b.Property<string>("TraceCode")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
                     b.Property<decimal?>("UnitPrice")
                         .HasColumnType("decimal(18, 2)");
 
                     b.HasKey("Id");
 
                     b.HasIndex("PlantingSeasonId");
+
+                    b.HasIndex("TraceCode")
+                        .IsUnique()
+                        .HasFilter("[TraceCode] IS NOT NULL");
 
                     b.ToTable("HarvestRecords");
                 });
@@ -571,6 +635,9 @@ namespace Project.Farm.net.Migrations
 
                     b.Property<DateTime?>("LastRunAt")
                         .HasColumnType("datetime2");
+
+                    b.Property<decimal?>("SkipIfRainMm")
+                        .HasColumnType("decimal(6, 2)");
 
                     b.Property<decimal?>("SkipIfSoilMoistureAbove")
                         .HasColumnType("decimal(5, 2)");

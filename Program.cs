@@ -32,6 +32,8 @@ builder.Services.Configure<SecurityOptions>(config.GetSection(SecurityOptions.Se
 builder.Services.Configure<SmtpOptions>(config.GetSection(SmtpOptions.SectionName));
 builder.Services.Configure<TelegramOptions>(config.GetSection(TelegramOptions.SectionName));
 builder.Services.Configure<UploadOptions>(config.GetSection(UploadOptions.SectionName));
+builder.Services.Configure<WeatherOptions>(config.GetSection(WeatherOptions.SectionName));
+builder.Services.Configure<TraceabilityOptions>(config.GetSection(TraceabilityOptions.SectionName));
 // Thư mục ảnh tương đối được tính theo thư mục gốc của ứng dụng
 builder.Services.PostConfigure<UploadOptions>(o =>
     o.RootPath = Path.GetFullPath(Path.Combine(builder.Environment.ContentRootPath, o.RootPath)));
@@ -106,6 +108,11 @@ builder.Services.AddRateLimiter(o =>
     o.AddPolicy("auth", ctx => RateLimitPartition.GetFixedWindowLimiter(
         ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = authLimit, Window = TimeSpan.FromMinutes(1) }));
+    // Trang truy xuất công khai: giới hạn theo IP
+    var publicLimit = config.GetValue("RateLimit:PublicPerMinute", 60);
+    o.AddPolicy("public", ctx => RateLimitPartition.GetFixedWindowLimiter(
+        ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = publicLimit, Window = TimeSpan.FromMinutes(1) }));
     o.AddPolicy("device", ctx => RateLimitPartition.GetFixedWindowLimiter(
         ctx.Request.Headers[DeviceGatewayController.CodeHeader].ToString() is { Length: > 0 } code ? code : "anonymous",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = deviceLimit, Window = TimeSpan.FromMinutes(1) }));

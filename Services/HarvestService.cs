@@ -57,6 +57,7 @@ public class HarvestRecordService(AppDbContext db, IAccessService access, IFileS
             UnitPrice = dto.UnitPrice,
             HarvestedBy = dto.HarvestedBy,
             Notes = dto.Notes,
+            TraceCode = TraceabilityService.NewCode(),
             CreatedAt = DateTime.UtcNow
         };
         db.HarvestRecords.Add(record);

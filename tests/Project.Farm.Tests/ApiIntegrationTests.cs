@@ -233,4 +233,64 @@ public class ApiIntegrationTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var r = await client.PostAsync("/api/files", form);
         Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
     }
+
+    [Fact]
+    public async Task Reports_audit_and_public_traceability_work_over_http()
+    {
+        var client = await AdminClientAsync();
+        var farm = await ReadAsync(await client.PostAsJsonAsync("/api/farms",
+            new { name = "Trace Farm", location = "Lâm Đồng", areaM2 = 1000, latitude = 11.94, longitude = 108.45 }));
+        Assert.Equal(11.94m, farm.GetProperty("latitude").GetDecimal());
+        var zone = await ReadAsync(await client.PostAsJsonAsync("/api/zones",
+            new { farmId = farm.GetProperty("id").GetInt32(), name = "Luống <b>1</b>", areaM2 = 100, zoneType = "OpenField" }));
+        var crop = await ReadAsync(await client.PostAsJsonAsync("/api/crops",
+            new { name = "Dâu tây IT", optimalTempMin = 15, optimalTempMax = 25, optimalHumidityMin = 60, optimalHumidityMax = 80 }));
+        var season = await ReadAsync(await client.PostAsJsonAsync("/api/planting-seasons",
+            new { zoneId = zone.GetProperty("id").GetInt32(), cropId = crop.GetProperty("id").GetInt32(),
+                  startDate = DateTime.UtcNow.AddDays(-60), status = "Growing" }));
+        var harvest = await ReadAsync(await client.PostAsJsonAsync("/api/harvest-records",
+            new { plantingSeasonId = season.GetProperty("id").GetInt32(), harvestDate = DateTime.UtcNow,
+                  quantityKg = 25, qualityGrade = "Loại 1", unitPrice = 120000 }));
+        var harvestId = harvest.GetProperty("id").GetInt32();
+
+        // Link + QR
+        var link = await ReadAsync(await client.GetAsync($"/api/harvest-records/{harvestId}/trace"));
+        var publicUrl = new Uri(link.GetProperty("publicUrl").GetString()!);
+        Assert.StartsWith("/trace/", publicUrl.AbsolutePath);
+        var qr = await client.GetAsync($"/api/harvest-records/{harvestId}/qr");
+        Assert.Equal("image/png", qr.Content.Headers.ContentType?.MediaType);
+
+        // Trang công khai: không cần đăng nhập, HTML được mã hóa an toàn, không lộ giá
+        var anonymous = factory.CreateClient();
+        var page = await anonymous.GetAsync(publicUrl.AbsolutePath);
+        Assert.Equal(HttpStatusCode.OK, page.StatusCode);
+        Assert.Equal("text/html", page.Content.Headers.ContentType?.MediaType);
+        var html = await page.Content.ReadAsStringAsync();
+        Assert.Contains("Dâu tây IT", html);
+        Assert.Contains("Luống &lt;b&gt;1&lt;/b&gt;", html);
+        Assert.DoesNotContain("120", html.Replace("1200", "")); // không có đơn giá
+        Assert.Contains("default-src 'none'", page.Headers.GetValues("Content-Security-Policy").Single());
+        Assert.Equal(HttpStatusCode.NotFound, (await anonymous.GetAsync("/trace/abcdefghjk")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await anonymous.GetAsync("/api/trace/" + publicUrl.Segments[^1])).StatusCode);
+
+        // Báo cáo Excel / PDF
+        var year = DateTime.UtcNow.Year;
+        var xlsx = await client.GetAsync($"/api/reports/production/excel?year={year}");
+        Assert.Equal("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", xlsx.Content.Headers.ContentType?.MediaType);
+        var pdf = await client.GetAsync($"/api/reports/production/pdf?year={year}&farmId={farm.GetProperty("id").GetInt32()}");
+        Assert.Equal("application/pdf", pdf.Content.Headers.ContentType?.MediaType);
+
+        // Nhật ký thao tác: Admin xem được việc tạo nông trại
+        var audit = await ReadAsync(await client.GetAsync($"/api/audit-logs?entityType=Farm&entityId={farm.GetProperty("id").GetInt32()}"));
+        var item = audit.GetProperty("items")[0];
+        Assert.Equal("Create", item.GetProperty("action").GetString());
+        Assert.NotNull(item.GetProperty("userId").GetInt32());
+
+        // Farmer không được xem nhật ký thao tác
+        var farmer = factory.CreateClient();
+        await farmer.PostAsJsonAsync("/api/auth/register", new { fullName = "Audit Farmer", email = "auditf@test.vn", password = "Password123" });
+        var login = await ReadAsync(await farmer.PostAsJsonAsync("/api/auth/login", new { email = "auditf@test.vn", password = "Password123" }));
+        farmer.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", login.GetProperty("token").GetString());
+        Assert.Equal(HttpStatusCode.Forbidden, (await farmer.GetAsync("/api/audit-logs")).StatusCode);
+    }
 }

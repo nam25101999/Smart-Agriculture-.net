@@ -15,4 +15,7 @@ public class ConflictException(string message) : AppException(message, StatusCod
 public class ForbiddenException(string message = "Bạn không có quyền truy cập tài nguyên này")
     : AppException(message, StatusCodes.Status403Forbidden);
 
+/// <summary>Dịch vụ bên ngoài (thời tiết...) tạm thời không phản hồi</summary>
+public class ExternalServiceException(string message) : AppException(message, StatusCodes.Status503ServiceUnavailable);
+
 public class UnauthorizedException(string message) : AppException(message, StatusCodes.Status401Unauthorized);

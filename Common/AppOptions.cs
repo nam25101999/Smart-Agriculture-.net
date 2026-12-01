@@ -70,3 +70,15 @@ public class UploadOptions
     public long MaxImageSizeBytes => MaxImageSizeMB * 1024L * 1024L;
     public long MaxDocumentSizeBytes => MaxDocumentSizeMB * 1024L * 1024L;
 }
+
+/// <summary>Truy xuất nguồn gốc ("Traceability")</summary>
+public class TraceabilityOptions
+{
+    public const string SectionName = "Traceability";
+
+    /// <summary>
+    /// Địa chỉ công khai mà người mua truy cập khi quét QR, ví dụ https://nongtrai.vn.
+    /// Để trống = dùng địa chỉ của request hiện tại.
+    /// </summary>
+    public string? PublicBaseUrl { get; set; }
+}
