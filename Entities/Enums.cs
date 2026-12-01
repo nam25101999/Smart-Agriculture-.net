@@ -116,14 +116,21 @@ public static class Roles
     public static readonly string[] All = [Admin, Manager, Farmer];
 }
 
-/// <summary>Đối tượng mà ảnh được gắn vào</summary>
-public enum ImageOwnerType
+/// <summary>Đối tượng mà file (ảnh / tài liệu) được gắn vào</summary>
+public enum FileOwnerType
 {
-    Farm = 1,            // Ảnh nông trại
-    Zone = 2,            // Ảnh khu vực canh tác
-    Crop = 3,            // Ảnh minh họa giống cây
-    PlantingSeason = 4,  // Ảnh theo dõi vụ mùa
-    FarmActivity = 5,    // Ảnh minh chứng nhật ký canh tác
-    HarvestRecord = 6,   // Ảnh thu hoạch
-    User = 7             // Ảnh đại diện người dùng
+    Farm = 1,            // Nông trại
+    Zone = 2,            // Khu vực canh tác
+    Crop = 3,            // Giống cây
+    PlantingSeason = 4,  // Vụ mùa
+    FarmActivity = 5,    // Nhật ký canh tác (hóa đơn, ảnh minh chứng)
+    HarvestRecord = 6,   // Thu hoạch
+    User = 7             // Người dùng (ảnh đại diện, giấy tờ)
+}
+
+/// <summary>Nhóm file: ảnh (hiển thị được) hoặc tài liệu (tải về)</summary>
+public enum FileKind
+{
+    Image = 1,
+    Document = 2
 }

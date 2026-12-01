@@ -17,7 +17,7 @@ public interface IZoneService
     Task<List<ZoneConditionsDto>> BuildConditionsAsync(IReadOnlyList<Zone> zones, CancellationToken ct = default);
 }
 
-public class ZoneService(AppDbContext db, IAccessService access, IImageService images) : IZoneService
+public class ZoneService(AppDbContext db, IAccessService access, IFileService files) : IZoneService
 {
     public async Task<PagedResult<Zone>> GetPagedAsync(ZoneQuery q, CancellationToken ct = default)
     {
@@ -76,7 +76,7 @@ public class ZoneService(AppDbContext db, IAccessService access, IImageService i
         db.IrrigationLogs.RemoveRange(await db.IrrigationLogs.Where(l => l.ZoneId == id).ToListAsync(ct));
         db.Zones.Remove(zone);
         await db.SaveChangesAsync(ct);
-        await images.PurgeOwnersAsync(ImageOwnerType.Zone, [id], ct);
+        await files.PurgeOwnersAsync(FileOwnerType.Zone, [id], ct);
     }
 
     public async Task<ZoneConditionsDto> GetConditionsAsync(int id, CancellationToken ct = default)

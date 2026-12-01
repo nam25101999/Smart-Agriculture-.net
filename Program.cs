@@ -149,7 +149,7 @@ app.Use(async (ctx, next) =>
     await next();
 });
 
-// ---------- Phục vụ ảnh đã tải lên (tên file ngẫu nhiên, chỉ chứa ảnh đã kiểm tra định dạng) ----------
+// ---------- Phục vụ file đã tải lên (tên ngẫu nhiên, chỉ chứa định dạng đã kiểm tra theo nội dung) ----------
 var uploads = app.Services.GetRequiredService<IOptions<UploadOptions>>().Value;
 Directory.CreateDirectory(uploads.RootPath);
 app.UseStaticFiles(new StaticFileOptions
@@ -162,9 +162,12 @@ app.UseStaticFiles(new StaticFileOptions
         // File không bao giờ bị ghi đè (mỗi lần tải lên một tên mới) => cache lâu
         ctx.Context.Response.Headers.CacheControl = "public, max-age=31536000, immutable";
         ctx.Context.Response.Headers["Content-Security-Policy"] = "default-src 'none'";
+        // Ảnh hiển thị trực tiếp; tài liệu (PDF, DOCX, CSV...) luôn tải về, không mở trong trình duyệt
+        if (ctx.Context.Response.ContentType?.StartsWith("image/", StringComparison.OrdinalIgnoreCase) != true)
+            ctx.Context.Response.Headers.ContentDisposition = "attachment";
     }
 });
-// Ảnh không tồn tại (đã xóa) => 404 thay vì rơi xuống pipeline xác thực (401)
+// File không tồn tại (đã xóa) => 404 thay vì rơi xuống pipeline xác thực (401)
 app.Map(uploads.RequestPath, b => b.Run(ctx =>
 {
     ctx.Response.StatusCode = StatusCodes.Status404NotFound;

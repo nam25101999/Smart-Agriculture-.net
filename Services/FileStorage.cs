@@ -11,7 +11,10 @@ public interface IFileStorage
 
     Task DeleteAsync(string storageKey, CancellationToken ct = default);
 
-    /// <summary>URL công khai để client hiển thị ảnh</summary>
+    /// <summary>Mở file để đọc; null nếu không còn tồn tại</summary>
+    Stream? OpenRead(string storageKey);
+
+    /// <summary>URL công khai để client hiển thị / tải file</summary>
     string GetPublicUrl(string storageKey);
 }
 
@@ -43,9 +46,17 @@ public class LocalFileStorage(IOptions<UploadOptions> options, ILogger<LocalFile
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or BadRequestException)
         {
             // Không làm hỏng nghiệp vụ chỉ vì không xóa được file
-            logger.LogWarning(ex, "Không xóa được file ảnh {Key}", storageKey);
+            logger.LogWarning(ex, "Không xóa được file {Key}", storageKey);
         }
         return Task.CompletedTask;
+    }
+
+    public Stream? OpenRead(string storageKey)
+    {
+        var fullPath = ResolvePath(storageKey);
+        return File.Exists(fullPath)
+            ? new FileStream(fullPath, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, useAsync: true)
+            : null;
     }
 
     public string GetPublicUrl(string storageKey) => $"{_options.RequestPath.TrimEnd('/')}/{storageKey}";

@@ -17,7 +17,7 @@ public interface IFarmService
 }
 
 public class FarmService(AppDbContext db, IAccessService access, ICurrentUser currentUser, IZoneService zoneService,
-    IImageService images)
+    IFileService files)
     : IFarmService
 {
     public async Task<PagedResult<Farm>> GetPagedAsync(FarmQuery q, CancellationToken ct = default)
@@ -74,8 +74,8 @@ public class FarmService(AppDbContext db, IAccessService access, ICurrentUser cu
         db.Farms.Remove(farm);
         await db.SaveChangesAsync(ct);
 
-        await images.PurgeOwnersAsync(ImageOwnerType.Farm, [id], ct);
-        await images.PurgeOwnersAsync(ImageOwnerType.Zone, zoneIds, ct);
+        await files.PurgeOwnersAsync(FileOwnerType.Farm, [id], ct);
+        await files.PurgeOwnersAsync(FileOwnerType.Zone, zoneIds, ct);
     }
 
     public async Task<FarmSummaryDto> GetSummaryAsync(int id, CancellationToken ct = default)

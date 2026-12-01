@@ -142,62 +142,95 @@ public class ApiIntegrationTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Contains("IT-ESP32", System.Text.Encoding.UTF8.GetString(bytes));
     }
 
+    private static MultipartFormDataContent UploadForm(string ownerType, int ownerId, byte[] content, string fileName,
+        string contentType, string? caption = null)
+    {
+        var form = new MultipartFormDataContent
+        {
+            { new StringContent(ownerType), "ownerType" },
+            { new StringContent(ownerId.ToString()), "ownerId" }
+        };
+        if (caption != null) form.Add(new StringContent(caption), "caption");
+        var file = new ByteArrayContent(content);
+        file.Headers.ContentType = new MediaTypeHeaderValue(contentType);
+        form.Add(file, "file", fileName);
+        return form;
+    }
+
     [Fact]
-    public async Task Image_can_be_uploaded_listed_downloaded_and_deleted()
+    public async Task Image_can_be_uploaded_listed_viewed_and_deleted()
     {
         var client = await AdminClientAsync();
         var farm = await ReadAsync(await client.PostAsJsonAsync("/api/farms", new { name = "Img Farm", location = "Test", areaM2 = 1000 }));
         var farmId = farm.GetProperty("id").GetInt32();
 
         byte[] png = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 13, 1, 2, 3, 4];
-        using var form = new MultipartFormDataContent
-        {
-            { new StringContent("Farm"), "ownerType" },
-            { new StringContent(farmId.ToString()), "ownerId" },
-            { new StringContent("Cổng nông trại"), "caption" }
-        };
-        var file = new ByteArrayContent(png);
-        file.Headers.ContentType = new MediaTypeHeaderValue("image/png");
-        form.Add(file, "file", "cong.png");
+        using var form = UploadForm("Farm", farmId, png, "cong.png", "image/png", "Cổng nông trại");
 
-        var upload = await client.PostAsync("/api/images", form);
+        var upload = await client.PostAsync("/api/files", form);
         Assert.Equal(HttpStatusCode.Created, upload.StatusCode);
-        var image = await ReadAsync(upload);
-        var url = image.GetProperty("url").GetString()!;
+        var file = await ReadAsync(upload);
+        var url = file.GetProperty("url").GetString()!;
         Assert.StartsWith("/uploads/", url);
         Assert.EndsWith(".png", url);
-        Assert.Equal("Cổng nông trại", image.GetProperty("caption").GetString());
+        Assert.Equal("Image", file.GetProperty("kind").GetString());
+        Assert.Equal("Cổng nông trại", file.GetProperty("caption").GetString());
 
-        var list = await ReadAsync(await client.GetAsync($"/api/images?ownerType=Farm&ownerId={farmId}"));
-        Assert.Equal(1, list.GetArrayLength());
+        var images = await ReadAsync(await client.GetAsync($"/api/files?ownerType=Farm&ownerId={farmId}&kind=Image"));
+        Assert.Equal(1, images.GetArrayLength());
+        var docs = await ReadAsync(await client.GetAsync($"/api/files?ownerType=Farm&ownerId={farmId}&kind=Document"));
+        Assert.Equal(0, docs.GetArrayLength());
 
-        // Ảnh được phục vụ trực tiếp, không cần token (để dùng được trong thẻ <img>)
-        var download = await factory.CreateClient().GetAsync(url);
-        Assert.Equal(HttpStatusCode.OK, download.StatusCode);
-        Assert.Equal("image/png", download.Content.Headers.ContentType?.MediaType);
-        Assert.Equal(png, await download.Content.ReadAsByteArrayAsync());
+        // Ảnh được phục vụ trực tiếp, không cần token (để dùng được trong thẻ <img>) và hiển thị inline
+        var view = await factory.CreateClient().GetAsync(url);
+        Assert.Equal(HttpStatusCode.OK, view.StatusCode);
+        Assert.Equal("image/png", view.Content.Headers.ContentType?.MediaType);
+        Assert.Null(view.Content.Headers.ContentDisposition);
+        Assert.Equal(png, await view.Content.ReadAsByteArrayAsync());
 
-        var delete = await client.DeleteAsync($"/api/images/{image.GetProperty("id").GetInt32()}");
+        var delete = await client.DeleteAsync($"/api/files/{file.GetProperty("id").GetInt32()}");
         Assert.Equal(HttpStatusCode.NoContent, delete.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await factory.CreateClient().GetAsync(url)).StatusCode);
     }
 
     [Fact]
-    public async Task Upload_rejects_files_that_are_not_images()
+    public async Task Document_is_forced_to_download_and_keeps_original_name()
     {
         var client = await AdminClientAsync();
-        var farm = await ReadAsync(await client.PostAsJsonAsync("/api/farms", new { name = "Bad Img Farm", location = "Test", areaM2 = 10 }));
+        var farm = await ReadAsync(await client.PostAsJsonAsync("/api/farms", new { name = "Doc Farm", location = "Test", areaM2 = 1000 }));
+        var farmId = farm.GetProperty("id").GetInt32();
 
-        using var form = new MultipartFormDataContent
-        {
-            { new StringContent("Farm"), "ownerType" },
-            { new StringContent(farm.GetProperty("id").GetInt32().ToString()), "ownerId" }
-        };
-        var file = new ByteArrayContent("<script>alert(1)</script>"u8.ToArray());
-        file.Headers.ContentType = new MediaTypeHeaderValue("image/png"); // giả mạo Content-Type
-        form.Add(file, "file", "evil.png");
+        var pdf = "%PDF-1.4\n%test\n"u8.ToArray();
+        using var form = UploadForm("Farm", farmId, pdf, "hop-dong.pdf", "application/pdf");
+        var upload = await client.PostAsync("/api/files", form);
+        Assert.Equal(HttpStatusCode.Created, upload.StatusCode);
+        var file = await ReadAsync(upload);
+        Assert.Equal("Document", file.GetProperty("kind").GetString());
+        Assert.Equal("application/pdf", file.GetProperty("contentType").GetString());
 
-        var r = await client.PostAsync("/api/images", form);
+        var publicCopy = await factory.CreateClient().GetAsync(file.GetProperty("url").GetString());
+        Assert.Equal("attachment", publicCopy.Content.Headers.ContentDisposition?.DispositionType);
+
+        var download = await client.GetAsync(file.GetProperty("downloadUrl").GetString());
+        Assert.Equal(HttpStatusCode.OK, download.StatusCode);
+        Assert.Equal("hop-dong.pdf", download.Content.Headers.ContentDisposition?.FileNameStar
+                                     ?? download.Content.Headers.ContentDisposition?.FileName?.Trim('"'));
+        Assert.Equal(pdf, await download.Content.ReadAsByteArrayAsync());
+
+        // Tải về qua API cần đăng nhập
+        Assert.Equal(HttpStatusCode.Unauthorized,
+            (await factory.CreateClient().GetAsync(file.GetProperty("downloadUrl").GetString())).StatusCode);
+    }
+
+    [Fact]
+    public async Task Upload_rejects_html_disguised_as_image()
+    {
+        var client = await AdminClientAsync();
+        var farm = await ReadAsync(await client.PostAsJsonAsync("/api/farms", new { name = "Bad File Farm", location = "Test", areaM2 = 10 }));
+
+        using var form = UploadForm("Farm", farm.GetProperty("id").GetInt32(),
+            "<script>alert(1)</script>"u8.ToArray(), "evil.png", "image/png");
+        var r = await client.PostAsync("/api/files", form);
         Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
     }
 }

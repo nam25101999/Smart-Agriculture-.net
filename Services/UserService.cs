@@ -15,7 +15,7 @@ public interface IUserService
     Task DeleteAsync(int id, CancellationToken ct = default);
 }
 
-public class UserService(AppDbContext db, ICurrentUser currentUser, IImageService images) : IUserService
+public class UserService(AppDbContext db, ICurrentUser currentUser, IFileService files) : IUserService
 {
     public async Task<PagedResult<UserResponseDto>> GetPagedAsync(UserQuery q, CancellationToken ct = default)
     {
@@ -118,7 +118,7 @@ public class UserService(AppDbContext db, ICurrentUser currentUser, IImageServic
                    ?? throw new NotFoundException("Không tìm thấy người dùng!");
         db.Users.Remove(user); // Nông trại của user sẽ được gỡ chủ sở hữu (SetNull)
         await db.SaveChangesAsync(ct);
-        await images.PurgeOwnersAsync(ImageOwnerType.User, [id], ct);
+        await files.PurgeOwnersAsync(FileOwnerType.User, [id], ct);
     }
 
     private void EnsureSelfOrAdmin(int id)

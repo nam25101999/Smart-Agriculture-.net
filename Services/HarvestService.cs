@@ -15,7 +15,7 @@ public interface IHarvestRecordService
     Task DeleteAsync(int id, CancellationToken ct = default);
 }
 
-public class HarvestRecordService(AppDbContext db, IAccessService access, IImageService images) : IHarvestRecordService
+public class HarvestRecordService(AppDbContext db, IAccessService access, IFileService files) : IHarvestRecordService
 {
     private IQueryable<HarvestRecord> Scoped()
     {
@@ -88,7 +88,7 @@ public class HarvestRecordService(AppDbContext db, IAccessService access, IImage
         season.ActualYieldKg = Math.Max(0, season.ActualYieldKg - record.QuantityKg);
         db.HarvestRecords.Remove(record);
         await db.SaveChangesAsync(ct);
-        await images.PurgeOwnersAsync(ImageOwnerType.HarvestRecord, [id], ct);
+        await files.PurgeOwnersAsync(FileOwnerType.HarvestRecord, [id], ct);
     }
 }
 
@@ -101,7 +101,7 @@ public interface IFarmActivityService
     Task DeleteAsync(int id, CancellationToken ct = default);
 }
 
-public class FarmActivityService(AppDbContext db, IAccessService access, IImageService images) : IFarmActivityService
+public class FarmActivityService(AppDbContext db, IAccessService access, IFileService files) : IFarmActivityService
 {
     private IQueryable<FarmActivity> Scoped()
     {
@@ -147,7 +147,7 @@ public class FarmActivityService(AppDbContext db, IAccessService access, IImageS
     {
         db.FarmActivities.Remove(await GetByIdAsync(id, ct));
         await db.SaveChangesAsync(ct);
-        await images.PurgeOwnersAsync(ImageOwnerType.FarmActivity, [id], ct);
+        await files.PurgeOwnersAsync(FileOwnerType.FarmActivity, [id], ct);
     }
 
     private static void Map(CreateFarmActivityDto dto, FarmActivity a)

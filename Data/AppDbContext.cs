@@ -27,7 +27,7 @@ public class AppDbContext : DbContext
     public DbSet<HarvestRecord> HarvestRecords => Set<HarvestRecord>();
     public DbSet<PasswordResetToken> PasswordResetTokens => Set<PasswordResetToken>();
     public DbSet<NotificationLog> NotificationLogs => Set<NotificationLog>();
-    public DbSet<ImageFile> ImageFiles => Set<ImageFile>();
+    public DbSet<FileAttachment> FileAttachments => Set<FileAttachment>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
@@ -71,11 +71,11 @@ public class AppDbContext : DbContext
             e.HasIndex(n => n.AlertId);
         });
 
-        // ---------- Ảnh tải lên ----------
-        modelBuilder.Entity<ImageFile>(e =>
+        // ---------- File tải lên (ảnh + tài liệu) ----------
+        modelBuilder.Entity<FileAttachment>(e =>
         {
-            e.HasIndex(i => new { i.OwnerType, i.OwnerId });
-            e.HasIndex(i => i.StorageKey).IsUnique();
+            e.HasIndex(f => new { f.OwnerType, f.OwnerId, f.Kind });
+            e.HasIndex(f => f.StorageKey).IsUnique();
         });
 
         // ---------- Nông trại / Khu vực ----------

@@ -101,21 +101,29 @@ Các mục khác: `Bootstrap` (Admin đầu tiên), `Security` (khóa tài kho�
 
 Production: bắt buộc đặt biến môi trường `JwtSettings__Secret` (≥ 32 byte) và `ConnectionStrings__DefaultConnection`.
 
-## Tải ảnh lên
+## Tải file lên (ảnh + tài liệu)
 
-Gắn ảnh vào nông trại, khu vực, giống cây, vụ mùa, nhật ký canh tác, thu hoạch hoặc ảnh đại diện (`ownerType`: `Farm`, `Zone`, `Crop`, `PlantingSeason`, `FarmActivity`, `HarvestRecord`, `User`).
+Một API dùng chung cho ảnh và tài liệu, gắn vào nông trại, khu vực, giống cây, vụ mùa, nhật ký canh tác, thu hoạch hoặc người dùng (`ownerType`: `Farm`, `Zone`, `Crop`, `PlantingSeason`, `FarmActivity`, `HarvestRecord`, `User`).
 
 ```
-POST /api/images            (multipart/form-data: ownerType, ownerId, file, caption)
-GET  /api/images?ownerType=Farm&ownerId=1
-PATCH /api/images/{id}      { "caption": "..." }
-DELETE /api/images/{id}
+POST   /api/files                 (multipart/form-data: ownerType, ownerId, file, caption)
+GET    /api/files?ownerType=Farm&ownerId=1&kind=Image   (kind: Image | Document, bỏ trống = tất cả)
+GET    /api/files/{id}
+GET    /api/files/{id}/download   (tải về với tên file gốc, cần đăng nhập)
+PATCH  /api/files/{id}            { "caption": "..." }
+DELETE /api/files/{id}
 ```
 
-- Chỉ nhận JPEG, PNG, GIF, WEBP (kiểm tra theo nội dung file, không theo đuôi), tối đa 5 MB/ảnh, 30 ảnh/đối tượng – chỉnh ở mục `Uploads` trong `appsettings.json`.
-- Quyền với ảnh giống quyền với đối tượng chứa ảnh (Farmer chỉ thao tác trên nông trại của mình; ảnh giống cây chỉ Admin/Manager được sửa).
-- Phản hồi trả về `url` dạng `/uploads/2026/12/<ngẫu-nhiên>.jpg`, dùng trực tiếp trong thẻ `<img>` mà không cần token. Tên file ngẫu nhiên nên không đoán được, nhưng ai có link đều xem được.
-- File lưu ở thư mục `uploads/` (Docker: volume `uploads-data`). Xóa đối tượng sẽ tự xóa ảnh kèm theo.
+| Nhóm (`kind`) | Định dạng | Dung lượng tối đa |
+|---|---|---|
+| `Image` | JPEG, PNG, GIF, WEBP | 5 MB |
+| `Document` | PDF, DOCX, XLSX, CSV, TXT, ZIP | 20 MB |
+
+- Loại file được kiểm tra theo **nội dung** (không tin đuôi file hay Content-Type). HTML, SVG, file thực thi, `.doc`/`.xls` cũ đều bị từ chối.
+- Giới hạn chỉnh ở mục `Uploads` trong `appsettings.json` (`MaxImageSizeMB`, `MaxDocumentSizeMB`, `MaxFilesPerOwner` = 50).
+- Quyền với file giống quyền với đối tượng chứa file (Farmer chỉ thao tác trên nông trại của mình; file của giống cây chỉ Admin/Manager được sửa).
+- `url` dạng `/uploads/2026/12/<ngẫu-nhiên>.jpg` mở được không cần token: ảnh hiển thị trực tiếp trong `<img>`, tài liệu luôn được tải về. Tên ngẫu nhiên nên không đoán được, nhưng ai có link đều mở được. `downloadUrl` thì bắt buộc đăng nhập và giữ tên file gốc.
+- File lưu ở thư mục `uploads/` (Docker: volume `uploads-data`). Xóa đối tượng sẽ tự xóa file kèm theo.
 
 ## Cấu trúc
 

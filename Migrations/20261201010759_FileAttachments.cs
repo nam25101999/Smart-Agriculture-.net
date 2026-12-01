@@ -6,22 +6,23 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Project.Farm.net.Migrations
 {
     /// <inheritdoc />
-    public partial class ImageUploads : Migration
+    public partial class FileAttachments : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.CreateTable(
-                name: "ImageFiles",
+                name: "FileAttachments",
                 columns: table => new
                 {
                     Id = table.Column<int>(type: "int", nullable: false)
                         .Annotation("SqlServer:Identity", "1, 1"),
                     OwnerType = table.Column<int>(type: "int", nullable: false),
                     OwnerId = table.Column<int>(type: "int", nullable: false),
+                    Kind = table.Column<int>(type: "int", nullable: false),
                     StorageKey = table.Column<string>(type: "nvarchar(200)", maxLength: 200, nullable: false),
                     OriginalFileName = table.Column<string>(type: "nvarchar(255)", maxLength: 255, nullable: true),
-                    ContentType = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: false),
+                    ContentType = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
                     SizeBytes = table.Column<long>(type: "bigint", nullable: false),
                     Caption = table.Column<string>(type: "nvarchar(300)", maxLength: 300, nullable: true),
                     UploadedByUserId = table.Column<int>(type: "int", nullable: true),
@@ -29,17 +30,17 @@ namespace Project.Farm.net.Migrations
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_ImageFiles", x => x.Id);
+                    table.PrimaryKey("PK_FileAttachments", x => x.Id);
                 });
 
             migrationBuilder.CreateIndex(
-                name: "IX_ImageFiles_OwnerType_OwnerId",
-                table: "ImageFiles",
-                columns: new[] { "OwnerType", "OwnerId" });
+                name: "IX_FileAttachments_OwnerType_OwnerId_Kind",
+                table: "FileAttachments",
+                columns: new[] { "OwnerType", "OwnerId", "Kind" });
 
             migrationBuilder.CreateIndex(
-                name: "IX_ImageFiles_StorageKey",
-                table: "ImageFiles",
+                name: "IX_FileAttachments_StorageKey",
+                table: "FileAttachments",
                 column: "StorageKey",
                 unique: true);
         }
@@ -48,7 +49,7 @@ namespace Project.Farm.net.Migrations
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.DropTable(
-                name: "ImageFiles");
+                name: "FileAttachments");
         }
     }
 }

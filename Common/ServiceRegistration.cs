@@ -29,9 +29,9 @@ public static class ServiceRegistration
         services.AddScoped<IDeviceHealthService, DeviceHealthService>();
         services.AddScoped<IDashboardService, DashboardService>();
 
-        // Ảnh tải lên
+        // File tải lên (ảnh + tài liệu)
         services.AddSingleton<IFileStorage, LocalFileStorage>();
-        services.AddScoped<IImageService, ImageService>();
+        services.AddScoped<IFileService, FileService>();
 
         // Thông báo
         services.AddSingleton<INotificationQueue, NotificationQueue>();

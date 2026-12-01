@@ -17,7 +17,7 @@ public interface IPlantingSeasonService
     Task<SeasonSummaryDto> GetSummaryAsync(int id, CancellationToken ct = default);
 }
 
-public class PlantingSeasonService(AppDbContext db, IAccessService access, IImageService images) : IPlantingSeasonService
+public class PlantingSeasonService(AppDbContext db, IAccessService access, IFileService files) : IPlantingSeasonService
 {
     /// <summary>Máy trạng thái vụ mùa</summary>
     private static readonly Dictionary<SeasonStatus, SeasonStatus[]> Transitions = new()
@@ -120,9 +120,9 @@ public class PlantingSeasonService(AppDbContext db, IAccessService access, IImag
         db.PlantingSeasons.Remove(season); // thu hoạch + nhật ký canh tác cascade theo
         await db.SaveChangesAsync(ct);
 
-        await images.PurgeOwnersAsync(ImageOwnerType.PlantingSeason, [id], ct);
-        await images.PurgeOwnersAsync(ImageOwnerType.FarmActivity, activityIds, ct);
-        await images.PurgeOwnersAsync(ImageOwnerType.HarvestRecord, harvestIds, ct);
+        await files.PurgeOwnersAsync(FileOwnerType.PlantingSeason, [id], ct);
+        await files.PurgeOwnersAsync(FileOwnerType.FarmActivity, activityIds, ct);
+        await files.PurgeOwnersAsync(FileOwnerType.HarvestRecord, harvestIds, ct);
     }
 
     public async Task<SeasonSummaryDto> GetSummaryAsync(int id, CancellationToken ct = default)
