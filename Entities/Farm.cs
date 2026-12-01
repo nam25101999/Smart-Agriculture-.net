@@ -22,6 +22,14 @@ public class Farm
     [Range(0.01, 100000000, ErrorMessage = "Diện tích phải lớn hơn 0")]
     public decimal AreaM2 { get; set; }
 
+    /// <summary>Vĩ độ (WGS84) – dùng để lấy dự báo thời tiết</summary>
+    [Column(TypeName = "decimal(9, 6)")]
+    public decimal? Latitude { get; set; }
+
+    /// <summary>Kinh độ (WGS84)</summary>
+    [Column(TypeName = "decimal(9, 6)")]
+    public decimal? Longitude { get; set; }
+
     // Khóa ngoại liên kết tới User sở hữu
     public int? UserId { get; set; }
 

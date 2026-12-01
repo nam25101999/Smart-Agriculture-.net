@@ -115,6 +115,7 @@ public class IrrigationScheduleService(
         s.WaterVolumeLiters = dto.WaterVolumeLiters;
         s.DaysOfWeek = string.Join(',', dto.DaysOfWeek.Split(',').Select(int.Parse).Distinct().Order());
         s.SkipIfSoilMoistureAbove = dto.SkipIfSoilMoistureAbove;
+        s.SkipIfRainMm = dto.SkipIfRainMm;
         s.IsAutomated = dto.IsAutomated;
     }
 }

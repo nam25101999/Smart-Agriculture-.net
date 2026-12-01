@@ -46,6 +46,7 @@ public class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logger, IHos
         403 => "Không có quyền",
         404 => "Không tìm thấy",
         409 => "Xung đột dữ liệu",
+        503 => "Dịch vụ tạm thời không khả dụng",
         _ => "Lỗi"
     };
 }

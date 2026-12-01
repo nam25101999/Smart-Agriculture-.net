@@ -32,6 +32,10 @@ public class HarvestRecord
     [MaxLength(500)]
     public string? Notes { get; set; }
 
+    /// <summary>Mã truy xuất nguồn gốc công khai (in trên tem QR), ngẫu nhiên và không đoán được</summary>
+    [MaxLength(20)]
+    public string? TraceCode { get; set; }
+
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
     // Navigation property

@@ -1,3 +1,4 @@
+using DemoDotNet.Common;
 using DemoDotNet.Entities;
 using Microsoft.EntityFrameworkCore;
 
@@ -5,8 +6,53 @@ namespace DemoDotNet.Data;
 
 public class AppDbContext : DbContext
 {
-    public AppDbContext(DbContextOptions<AppDbContext> options) : base(options)
+    private readonly IAuditContext? _audit;
+    private bool _writingAudit;
+
+    /// <param name="audit">Người thao tác hiện tại; null = không ghi nhật ký thao tác (ví dụ khi tạo migration)</param>
+    public AppDbContext(DbContextOptions<AppDbContext> options, IAuditContext? audit = null) : base(options)
     {
+        _audit = audit;
+    }
+
+    // ---------- Nhật ký thao tác tự động ----------
+
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        if (_audit is null || _writingAudit) return base.SaveChanges(acceptAllChangesOnSuccess);
+        var pending = AuditTrail.Collect(ChangeTracker, _audit.UserId.HasValue);
+        var result = base.SaveChanges(acceptAllChangesOnSuccess);
+        if (AddAuditLogs(pending))
+        {
+            try { _writingAudit = true; base.SaveChanges(acceptAllChangesOnSuccess); }
+            finally { _writingAudit = false; }
+        }
+        return result;
+    }
+
+    public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        if (_audit is null || _writingAudit) return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        var pending = AuditTrail.Collect(ChangeTracker, _audit.UserId.HasValue);
+        var result = await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        if (AddAuditLogs(pending))
+        {
+            try { _writingAudit = true; await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken); }
+            finally { _writingAudit = false; }
+        }
+        return result;
+    }
+
+    private bool AddAuditLogs(List<AuditTrail.Pending> pending)
+    {
+        if (pending.Count == 0) return false;
+        var now = DateTime.UtcNow;
+        foreach (var p in pending)
+        {
+            p.Complete();
+            AuditLogs.Add(AuditTrail.ToLog(p, _audit!, now));
+        }
+        return true;
     }
 
     public DbSet<User> Users => Set<User>();
@@ -28,6 +74,7 @@ public class AppDbContext : DbContext
     public DbSet<PasswordResetToken> PasswordResetTokens => Set<PasswordResetToken>();
     public DbSet<NotificationLog> NotificationLogs => Set<NotificationLog>();
     public DbSet<FileAttachment> FileAttachments => Set<FileAttachment>();
+    public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
@@ -71,6 +118,14 @@ public class AppDbContext : DbContext
             e.HasIndex(n => n.AlertId);
         });
 
+        // ---------- Nhật ký thao tác ----------
+        modelBuilder.Entity<AuditLog>(e =>
+        {
+            e.HasIndex(a => a.CreatedAt);
+            e.HasIndex(a => new { a.EntityType, a.EntityId });
+            e.HasIndex(a => a.UserId);
+        });
+
         // ---------- File tải lên (ảnh + tài liệu) ----------
         modelBuilder.Entity<FileAttachment>(e =>
         {
@@ -102,9 +157,12 @@ public class AppDbContext : DbContext
             .HasOne(a => a.PlantingSeason).WithMany(ps => ps.Activities)
             .HasForeignKey(a => a.PlantingSeasonId).OnDelete(DeleteBehavior.Cascade);
 
-        modelBuilder.Entity<HarvestRecord>()
-            .HasOne(h => h.PlantingSeason).WithMany(ps => ps.HarvestRecords)
-            .HasForeignKey(h => h.PlantingSeasonId).OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<HarvestRecord>(e =>
+        {
+            e.HasIndex(h => h.TraceCode).IsUnique();
+            e.HasOne(h => h.PlantingSeason).WithMany(ps => ps.HarvestRecords)
+                .HasForeignKey(h => h.PlantingSeasonId).OnDelete(DeleteBehavior.Cascade);
+        });
 
         // ---------- Thiết bị IoT ----------
         modelBuilder.Entity<IotDevice>(e =>

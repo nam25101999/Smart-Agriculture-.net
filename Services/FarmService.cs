@@ -14,10 +14,11 @@ public interface IFarmService
     Task<Farm> UpdateAsync(int id, UpdateFarmDto dto, CancellationToken ct = default);
     Task DeleteAsync(int id, CancellationToken ct = default);
     Task<FarmSummaryDto> GetSummaryAsync(int id, CancellationToken ct = default);
+    Task<WeatherForecastDto> GetWeatherAsync(int id, CancellationToken ct = default);
 }
 
 public class FarmService(AppDbContext db, IAccessService access, ICurrentUser currentUser, IZoneService zoneService,
-    IFileService files)
+    IFileService files, IWeatherService weather)
     : IFarmService
 {
     public async Task<PagedResult<Farm>> GetPagedAsync(FarmQuery q, CancellationToken ct = default)
@@ -38,6 +39,8 @@ public class FarmService(AppDbContext db, IAccessService access, ICurrentUser cu
             Name = dto.Name.Trim(),
             Location = dto.Location.Trim(),
             AreaM2 = dto.AreaM2,
+            Latitude = dto.Latitude,
+            Longitude = dto.Longitude,
             UserId = await ResolveOwnerAsync(dto.UserId, ct),
             CreatedAt = DateTime.UtcNow
         };
@@ -52,11 +55,21 @@ public class FarmService(AppDbContext db, IAccessService access, ICurrentUser cu
         farm.Name = dto.Name.Trim();
         farm.Location = dto.Location.Trim();
         farm.AreaM2 = dto.AreaM2;
+        farm.Latitude = dto.Latitude;
+        farm.Longitude = dto.Longitude;
         if (currentUser.CanAccessAllFarms && dto.UserId != farm.UserId)
             farm.UserId = await ResolveOwnerAsync(dto.UserId, ct);
         farm.UpdatedAt = DateTime.UtcNow;
         await db.SaveChangesAsync(ct);
         return farm;
+    }
+
+    public async Task<WeatherForecastDto> GetWeatherAsync(int id, CancellationToken ct = default)
+    {
+        var farm = await access.GetFarmAsync(id, ct);
+        if (farm.Latitude is not { } lat || farm.Longitude is not { } lon)
+            throw new BadRequestException("Nông trại chưa có tọa độ (Latitude / Longitude) để lấy dự báo thời tiết");
+        return await weather.GetForecastAsync(lat, lon, ct);
     }
 
     public async Task DeleteAsync(int id, CancellationToken ct = default)

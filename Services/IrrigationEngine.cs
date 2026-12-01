@@ -24,6 +24,7 @@ public class IrrigationEngine(
     AppDbContext db,
     IActuatorControlService actuatorControl,
     IRealtimeNotifier notifier,
+    IWeatherService weather,
     IOptions<SmartFarmOptions> options,
     ILogger<IrrigationEngine> logger) : IIrrigationEngine
 {
@@ -104,19 +105,20 @@ public class IrrigationEngine(
 
                 if (latestMoisture >= s.SkipIfSoilMoistureAbove)
                 {
-                    db.IrrigationLogs.Add(new IrrigationLog
-                    {
-                        ZoneId = s.ZoneId,
-                        IrrigationScheduleId = s.Id,
-                        Source = CommandSource.Schedule,
-                        StartedAt = utcNow,
-                        PlannedEndAt = utcNow,
-                        DurationMinutes = 0,
-                        ActuatorCount = 0,
-                        Notes = $"Bỏ qua: độ ẩm đất {latestMoisture:0.##}% >= {s.SkipIfSoilMoistureAbove:0.##}%"
-                    });
-                    await db.SaveChangesAsync(ct);
+                    await LogSkippedAsync(s, utcNow, $"Bỏ qua: độ ẩm đất {latestMoisture:0.##}% >= {s.SkipIfSoilMoistureAbove:0.##}%", ct);
                     logger.LogInformation("Skipped schedule {ScheduleId}: soil moisture {Moisture}", s.Id, latestMoisture);
+                    continue;
+                }
+            }
+
+            // Tưới thông minh theo thời tiết: hoãn nếu trời đã / sắp mưa (chỉ khu vực ngoài trời)
+            if (s.SkipIfRainMm.HasValue)
+            {
+                var rain = await GetRainForZoneAsync(s.ZoneId, utcNow, ct);
+                if (rain >= s.SkipIfRainMm)
+                {
+                    await LogSkippedAsync(s, utcNow, $"Hoãn tưới: mưa {rain:0.##} mm (gần đây + dự báo) >= {s.SkipIfRainMm:0.##} mm", ct);
+                    logger.LogInformation("Skipped schedule {ScheduleId}: rain {Rain} mm", s.Id, rain);
                     continue;
                 }
             }
@@ -141,6 +143,44 @@ public class IrrigationEngine(
 
         await db.SaveChangesAsync(ct);
         return processed;
+    }
+
+    private async Task LogSkippedAsync(IrrigationSchedule s, DateTime utcNow, string notes, CancellationToken ct)
+    {
+        db.IrrigationLogs.Add(new IrrigationLog
+        {
+            ZoneId = s.ZoneId,
+            IrrigationScheduleId = s.Id,
+            Source = CommandSource.Schedule,
+            StartedAt = utcNow,
+            PlannedEndAt = utcNow,
+            DurationMinutes = 0,
+            ActuatorCount = 0,
+            Notes = notes
+        });
+        await db.SaveChangesAsync(ct);
+    }
+
+    /// <summary>
+    /// Lượng mưa quanh thời điểm tưới cho khu vực ngoài trời có tọa độ; null nếu không áp dụng
+    /// hoặc không lấy được dự báo (khi đó vẫn tưới bình thường để không làm khô cây).
+    /// </summary>
+    private async Task<decimal?> GetRainForZoneAsync(int zoneId, DateTime utcNow, CancellationToken ct)
+    {
+        var zone = await db.Zones.Where(z => z.Id == zoneId)
+            .Select(z => new { z.ZoneType, z.Farm!.Latitude, z.Farm.Longitude })
+            .FirstOrDefaultAsync(ct);
+        if (zone is not { ZoneType: ZoneType.OpenField, Latitude: { } lat, Longitude: { } lon }) return null;
+
+        try
+        {
+            return await weather.GetRainAroundAsync(lat, lon, utcNow, ct);
+        }
+        catch (ExternalServiceException ex)
+        {
+            logger.LogWarning("Không kiểm tra được mưa cho khu vực {ZoneId}, vẫn tưới theo lịch: {Message}", zoneId, ex.Message);
+            return null;
+        }
     }
 
     public async Task<int> ProcessAutoOffAsync(DateTime utcNow, CancellationToken ct = default)

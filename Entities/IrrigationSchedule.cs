@@ -32,6 +32,13 @@ public class IrrigationSchedule
     [Column(TypeName = "decimal(5, 2)")]
     public decimal? SkipIfSoilMoistureAbove { get; set; }
 
+    /// <summary>
+    /// Bỏ qua lượt tưới nếu tổng lượng mưa (đã mưa gần đây + dự báo sắp tới) đạt/vượt ngưỡng này (mm).
+    /// Chỉ áp dụng cho khu vực ngoài trời (OpenField) của nông trại đã có tọa độ.
+    /// </summary>
+    [Column(TypeName = "decimal(6, 2)")]
+    public decimal? SkipIfRainMm { get; set; }
+
     public bool IsAutomated { get; set; } = true;
 
     public bool IsEnabled { get; set; } = true;

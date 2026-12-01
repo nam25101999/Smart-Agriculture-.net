@@ -101,6 +101,51 @@ Các mục khác: `Bootstrap` (Admin đầu tiên), `Security` (khóa tài kho�
 
 Production: bắt buộc đặt biến môi trường `JwtSettings__Secret` (≥ 32 byte) và `ConnectionStrings__DefaultConnection`.
 
+## Tưới thông minh theo thời tiết
+
+1. Khai báo tọa độ nông trại: `latitude`, `longitude` khi tạo / sửa nông trại (ví dụ Đà Lạt: `11.9404`, `108.4583`).
+2. Đặt `skipIfRainMm` cho lịch tưới, ví dụ `5`: nếu lượng mưa **3 giờ qua + dự báo 6 giờ tới** ≥ 5 mm thì hoãn lượt tưới và ghi nhật ký tưới "Hoãn tưới: mưa ...".
+3. Chỉ áp dụng cho khu vực **ngoài trời** (`OpenField`); nhà kính / thủy canh không bị ảnh hưởng bởi mưa.
+4. Nếu không lấy được dự báo (mất mạng...), hệ thống vẫn tưới theo lịch để không làm khô cây.
+
+Xem dự báo: `GET /api/farms/{id}/weather` (hiện tại, 48 giờ, 7 ngày). Dữ liệu từ [Open-Meteo](https://open-meteo.com) – miễn phí, không cần API key; máy chủ cần truy cập được `api.open-meteo.com`. Cấu hình ở mục `Weather`.
+
+## Báo cáo sản xuất (Excel / PDF)
+
+```
+GET /api/reports/production?year=2026&month=12&farmId=1         (JSON)
+GET /api/reports/production/excel?year=2026                     (.xlsx)
+GET /api/reports/production/pdf?year=2026&month=12              (.pdf)
+```
+
+Bỏ `month` = báo cáo cả năm; bỏ `farmId` = tất cả nông trại trong phạm vi được xem. Gồm: tổng sản lượng, doanh thu, chi phí, lợi nhuận, tỷ suất; chi tiết theo tháng, theo cây trồng, theo vụ mùa và chi phí theo loại công việc. Kỳ báo cáo tính theo múi giờ `SmartFarm:TimeZoneId`.
+
+> PDF dùng thư viện QuestPDF – miễn phí (giấy phép Community) cho cá nhân và doanh nghiệp có doanh thu dưới 1 triệu USD/năm.
+
+## Nhật ký thao tác (Audit log)
+
+Mọi thao tác tạo / sửa / xóa dữ liệu được ghi tự động: ai làm, lúc nào, từ IP nào, trường nào đổi từ giá trị gì sang giá trị gì (ví dụ bật bơm, sửa ngưỡng cây trồng, xóa lịch tưới). Thao tác của bộ lập lịch / luật tự động ghi là "Hệ thống".
+
+```
+GET /api/audit-logs?entityType=Actuator&action=Update&from=2026-12-01   (Admin / Manager)
+GET /api/audit-logs/export                                              (CSV)
+```
+
+Không ghi dữ liệu cảm biến, heartbeat và nhật ký thiết bị (tránh phình CSDL); mật khẩu, API key luôn hiển thị `***`.
+
+## Truy xuất nguồn gốc (QR)
+
+Mỗi lô thu hoạch có mã truy xuất ngẫu nhiên (`traceCode`). In mã QR dán lên sản phẩm, người mua quét là xem được trang công khai: sản phẩm, nông trại, khu vực, vụ mùa, ngày thu hoạch, nhật ký canh tác và hình ảnh – **không** hiển thị giá, chi phí, người thực hiện hay ghi chú nội bộ.
+
+```
+GET /api/harvest-records/{id}/trace     → mã, đường dẫn công khai, đường dẫn ảnh QR
+GET /api/harvest-records/{id}/qr?size=10 → ảnh QR (PNG) để in tem
+GET /trace/{code}                        → trang HTML công khai (không cần đăng nhập)
+GET /api/trace/{code}                    → cùng dữ liệu dạng JSON
+```
+
+Đặt `Traceability:PublicBaseUrl` (ví dụ `https://nongtrai.vn`) để QR luôn trỏ đúng tên miền công khai. Trang công khai giới hạn `RateLimit:PublicPerMinute` lượt/phút mỗi IP.
+
 ## Tải file lên (ảnh + tài liệu)
 
 Một API dùng chung cho ảnh và tài liệu, gắn vào nông trại, khu vực, giống cây, vụ mùa, nhật ký canh tác, thu hoạch hoặc người dùng (`ownerType`: `Farm`, `Zone`, `Crop`, `PlantingSeason`, `FarmActivity`, `HarvestRecord`, `User`).

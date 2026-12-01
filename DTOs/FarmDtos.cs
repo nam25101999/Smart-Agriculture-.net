@@ -19,6 +19,14 @@ public class CreateFarmDto
 
     /// <summary>Chủ sở hữu. Farmer tạo thì luôn là chính mình; Admin/Manager có thể chỉ định.</summary>
     public int? UserId { get; set; }
+
+    /// <summary>Vĩ độ, ví dụ Đà Lạt: 11.9404 (cần để lấy dự báo thời tiết)</summary>
+    [Range(-90.0, 90.0)]
+    public decimal? Latitude { get; set; }
+
+    /// <summary>Kinh độ, ví dụ Đà Lạt: 108.4583</summary>
+    [Range(-180.0, 180.0)]
+    public decimal? Longitude { get; set; }
 }
 
 public class UpdateFarmDto : CreateFarmDto;
