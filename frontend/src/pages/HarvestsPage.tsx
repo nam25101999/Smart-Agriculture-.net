@@ -1,91 +1,80 @@
+import { ActionIcon, Badge, Button, Card, Group, Modal, Select, Table, Text, Tooltip } from '@mantine/core';
+import { IconDownload, IconPhoto, IconQrcode } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { api, saveBlob } from '../api/client';
-import type { HarvestRecord, Paged, PlantingSeason, TraceLink } from '../api/types';
+import type { HarvestRecord, Paged } from '../api/types';
 import { FileGallery } from '../components/FileGallery';
-import { useToast } from '../components/Toast';
-import { Card, Empty, ErrorBox, Loading, Modal, PageHeader } from '../components/ui';
-import { fmtDate, fmtMoney, fmtNumber } from '../utils/format';
-import { Pager } from './AlertsPage';
+import { EmptyState, PageHeader, Pager, QueryView } from '../components/ui';
+import { fmtDate, fmtMoney, fmtNumber } from '../lib/format';
+import { notifyError } from '../lib/notify';
+import { toOptions, useFarms, useSeasons } from '../lib/queries';
+import { QrModal } from './seasons/SeasonForms';
 
 export default function HarvestsPage() {
+  const [farmId, setFarmId] = useState<string | null>(null);
   const [page, setPage] = useState(1);
-  const [qrFor, setQrFor] = useState<HarvestRecord | null>(null);
-  const [photosFor, setPhotosFor] = useState<HarvestRecord | null>(null);
-  const q = useQuery({ queryKey: ['harvests', page], queryFn: () => api.get<Paged<HarvestRecord>>('/api/harvest-records', { page, pageSize: 20 }) });
-  const seasons = useQuery({ queryKey: ['seasons-all'], queryFn: () => api.get<Paged<PlantingSeason>>('/api/planting-seasons', { pageSize: 500 }) });
-  const seasonCode = (id: number) => seasons.data?.items.find((s) => s.id === id)?.seasonCode ?? `#${id}`;
+  const [qr, setQr] = useState<HarvestRecord | null>(null);
+  const [photos, setPhotos] = useState<HarvestRecord | null>(null);
+  const farms = useFarms();
+  const seasons = useSeasons();
+  const q = useQuery({
+    queryKey: ['harvests', farmId, page],
+    queryFn: () => api.get<Paged<HarvestRecord>>('/api/harvest-records', { farmId: farmId ?? undefined, page, pageSize: 20 }),
+  });
+  const season = (id: number) => seasons.data?.items.find((s) => s.id === id);
 
-  return (
-    <>
-      <PageHeader title="Thu hoạch & truy xuất nguồn gốc" subtitle="In mã QR dán lên sản phẩm: người mua quét để xem quá trình canh tác." />
-      <Card>
-        {q.isPending ? <Loading /> : q.isError ? <ErrorBox error={q.error} /> : q.data.items.length === 0 ? <Empty>Chưa có lần thu hoạch nào</Empty> : (
-          <div className="table-wrap">
-            <table className="table">
-              <thead><tr><th>Ngày</th><th>Vụ mùa</th><th className="num">Khối lượng</th><th>Phân loại</th><th className="num">Đơn giá</th><th className="num">Thành tiền</th><th /></tr></thead>
-              <tbody>
-                {q.data.items.map((h) => (
-                  <tr key={h.id}>
-                    <td>{fmtDate(h.harvestDate)}</td>
-                    <td>{seasonCode(h.plantingSeasonId)}</td>
-                    <td className="num">{fmtNumber(h.quantityKg, 2)} kg</td>
-                    <td>{h.qualityGrade}</td>
-                    <td className="num">{fmtMoney(h.unitPrice)}</td>
-                    <td className="num">{fmtMoney(h.quantityKg * (h.unitPrice ?? 0))}</td>
-                    <td className="actions">
-                      <button className="btn btn-sm" onClick={() => setPhotosFor(h)}>Ảnh</button>
-                      <button className="btn btn-sm btn-primary" onClick={() => setQrFor(h)}>Mã QR</button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-        {q.data && q.data.totalPages > 1 && <Pager page={page} total={q.data.totalPages} onChange={setPage} />}
-      </Card>
-      {qrFor && <QrModal harvest={qrFor} onClose={() => setQrFor(null)} />}
-      {photosFor && (
-        <Modal title={`Ảnh lô thu hoạch ${fmtDate(photosFor.harvestDate)}`} onClose={() => setPhotosFor(null)}>
-          <p className="muted small">Ảnh ở đây sẽ hiện trên trang truy xuất nguồn gốc công khai.</p>
-          <FileGallery ownerType="HarvestRecord" ownerId={photosFor.id} title="Ảnh" />
-        </Modal>
-      )}
-    </>
-  );
-}
-
-function QrModal({ harvest, onClose }: { harvest: HarvestRecord; onClose: () => void }) {
-  const toast = useToast();
-  const link = useQuery({ queryKey: ['trace', harvest.id], queryFn: () => api.get<TraceLink>(`/api/harvest-records/${harvest.id}/trace`) });
-  const [img, setImg] = useState<string | null>(null);
-
-  // Ảnh QR cần đăng nhập => tải dạng Blob rồi hiển thị
-  useEffect(() => {
-    let url: string | null = null;
-    api.blob(`/api/harvest-records/${harvest.id}/qr`, { size: 10 }).then((b) => { url = URL.createObjectURL(b); setImg(url); }).catch(() => {});
-    return () => { if (url) URL.revokeObjectURL(url); };
-  }, [harvest.id]);
-
-  async function download() {
-    saveBlob(await api.blob(`/api/harvest-records/${harvest.id}/qr`, { size: 20 }), `qr-${link.data?.code ?? harvest.id}.png`);
+  async function exportCsv() {
+    try { saveBlob(await api.blob('/api/harvest-records/export', { farmId: farmId ?? undefined }), 'thu-hoach.csv'); }
+    catch (e) { notifyError(e); }
   }
 
   return (
-    <Modal title="Mã QR truy xuất nguồn gốc" onClose={onClose}
-      footer={<><button className="btn btn-ghost" onClick={onClose}>Đóng</button><button className="btn btn-primary" onClick={download}>Tải ảnh QR</button></>}>
-      {link.isPending ? <Loading /> : link.isError ? <ErrorBox error={link.error} /> : (
-        <div className="qr">
-          {img ? <img src={img} alt={`Mã QR ${link.data.code}`} width={240} height={240} /> : <Loading />}
-          <div className="strong mono">{link.data.code.toUpperCase()}</div>
-          <div className="copy-row">
-            <input readOnly value={link.data.publicUrl} aria-label="Đường dẫn công khai" onFocus={(e) => e.target.select()} />
-            <button className="btn btn-sm" onClick={() => { void navigator.clipboard?.writeText(link.data.publicUrl); toast.show('Đã chép đường dẫn', 'success'); }}>Chép</button>
-          </div>
-          <a className="link small" href={link.data.publicUrl} target="_blank" rel="noreferrer">Xem trang công khai ↗</a>
-        </div>
-      )}
-    </Modal>
+    <>
+      <PageHeader title="Thu hoạch & truy xuất nguồn gốc" description="Mỗi lô thu hoạch có mã QR riêng để in lên bao bì sản phẩm"
+        actions={<Button variant="default" leftSection={<IconDownload size={16} />} onClick={exportCsv}>Xuất CSV</Button>} />
+      <Select placeholder="Tất cả nông trại" clearable value={farmId} onChange={(v) => { setFarmId(v); setPage(1); }}
+        data={toOptions(farms.data?.items, (f) => f.name, (f) => f.id)} w={240} mb="md" />
+      <Card p={0}>
+        <QueryView query={q}>
+          {(data) => data.items.length === 0 ? (
+            <EmptyState title="Chưa có lần thu hoạch nào" description="Ghi nhận thu hoạch trong trang chi tiết của vụ mùa." />
+          ) : (
+            <>
+              <Table.ScrollContainer minWidth={760}>
+                <Table>
+                  <Table.Thead><Table.Tr><Table.Th pl="lg">Ngày</Table.Th><Table.Th>Vụ mùa</Table.Th><Table.Th ta="right">Khối lượng</Table.Th><Table.Th>Phân loại</Table.Th><Table.Th ta="right">Thành tiền</Table.Th><Table.Th>Mã truy xuất</Table.Th><Table.Th /></Table.Tr></Table.Thead>
+                  <Table.Tbody>
+                    {data.items.map((h) => (
+                      <Table.Tr key={h.id}>
+                        <Table.Td pl="lg">{fmtDate(h.harvestDate)}</Table.Td>
+                        <Table.Td><Text component={Link} to={`/seasons/${h.plantingSeasonId}`} c="leaf" fw={500}>{season(h.plantingSeasonId)?.seasonCode ?? `#${h.plantingSeasonId}`}</Text></Table.Td>
+                        <Table.Td ta="right" className="tabular">{fmtNumber(h.quantityKg, 2)} kg</Table.Td>
+                        <Table.Td><Badge variant="default">{h.qualityGrade}</Badge></Table.Td>
+                        <Table.Td ta="right" className="tabular">{fmtMoney(h.quantityKg * (h.unitPrice ?? 0))}</Table.Td>
+                        <Table.Td>{h.traceCode ? <Text ff="monospace" fz="sm">{h.traceCode.toUpperCase()}</Text> : <Text c="dimmed" fz="sm">Tạo khi mở QR</Text>}</Table.Td>
+                        <Table.Td pr="lg">
+                          <Group gap={4} justify="flex-end" wrap="nowrap">
+                            <Tooltip label="Ảnh lô hàng"><ActionIcon variant="subtle" onClick={() => setPhotos(h)} aria-label="Ảnh"><IconPhoto size={17} /></ActionIcon></Tooltip>
+                            <Button size="xs" variant="light" leftSection={<IconQrcode size={14} />} onClick={() => setQr(h)}>Mã QR</Button>
+                          </Group>
+                        </Table.Td>
+                      </Table.Tr>
+                    ))}
+                  </Table.Tbody>
+                </Table>
+              </Table.ScrollContainer>
+              <Group justify="center" pb="md"><Pager page={page} total={data.totalPages} onChange={setPage} /></Group>
+            </>
+          )}
+        </QueryView>
+      </Card>
+      <QrModal harvest={qr} onClose={() => setQr(null)} />
+      <Modal opened={!!photos} onClose={() => setPhotos(null)} title={`Ảnh lô thu hoạch ${photos ? fmtDate(photos.harvestDate) : ''}`} size="xl">
+        <Text fz="sm" c="dimmed" mb="md">Ảnh ở đây hiển thị trên trang truy xuất nguồn gốc mà người mua xem khi quét QR.</Text>
+        {photos && <FileGallery ownerType="HarvestRecord" ownerId={photos.id} bare />}
+      </Modal>
+    </>
   );
 }

@@ -1,91 +1,96 @@
-import { useEffect, type ReactNode } from 'react';
-import { ApiError } from '../api/client';
+import {
+  Alert, Anchor, Box, Breadcrumbs, Center, Group, Loader, Pagination, Paper, Stack, Text, ThemeIcon, Title,
+  type MantineColor,
+} from '@mantine/core';
+import { modals } from '@mantine/modals';
+import { IconAlertTriangle, IconInbox } from '@tabler/icons-react';
+import type { ReactNode } from 'react';
+import { Link } from 'react-router-dom';
+import { errorMessage } from '../lib/notify';
 
-export function Card({ title, actions, children, className = '' }: { title?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string }) {
+export function PageHeader({ title, description, actions, crumbs }: {
+  title: ReactNode; description?: ReactNode; actions?: ReactNode; crumbs?: { label: string; to?: string }[];
+}) {
   return (
-    <section className={`card ${className}`}>
-      {(title || actions) && (
-        <header className="card-header">
-          {title && <h2>{title}</h2>}
-          {actions && <div className="card-actions">{actions}</div>}
-        </header>
+    <Stack gap={6} mb="lg">
+      {crumbs && crumbs.length > 0 && (
+        <Breadcrumbs separatorMargin={6} fz="sm">
+          {crumbs.map((c) => (c.to ? <Anchor key={c.label} component={Link} to={c.to} fz="sm">{c.label}</Anchor> : <Text key={c.label} fz="sm" c="dimmed">{c.label}</Text>))}
+        </Breadcrumbs>
       )}
-      {children}
-    </section>
+      <Group justify="space-between" align="flex-end" gap="sm" wrap="wrap">
+        <Box style={{ minWidth: 0 }}>
+          <Title order={2} fz={{ base: 22, sm: 26 }}>{title}</Title>
+          {description && <Text c="dimmed" fz="sm" mt={2}>{description}</Text>}
+        </Box>
+        {actions && <Group gap="xs">{actions}</Group>}
+      </Group>
+    </Stack>
   );
 }
 
-export function Stat({ label, value, hint, tone }: { label: string; value: ReactNode; hint?: ReactNode; tone?: 'good' | 'warn' | 'bad' }) {
+export function StatCard({ label, value, hint, icon, color = 'leaf' }: {
+  label: string; value: ReactNode; hint?: ReactNode; icon?: ReactNode; color?: MantineColor;
+}) {
   return (
-    <div className={`stat ${tone ? `stat-${tone}` : ''}`}>
-      <div className="stat-label">{label}</div>
-      <div className="stat-value">{value}</div>
-      {hint && <div className="stat-hint">{hint}</div>}
-    </div>
+    <Paper withBorder p={{ base: 'sm', sm: 'md' }} radius="lg">
+      <Group justify="space-between" align="flex-start" wrap="nowrap" gap="xs">
+        <Box style={{ minWidth: 0 }}>
+          <Text c="dimmed" fz="xs" fw={600} tt="uppercase" lts={0.4}>{label}</Text>
+          <Text fz={{ base: 20, sm: 26 }} fw={700} lh={1.2} mt={4} style={{ fontVariantNumeric: 'tabular-nums' }}>{value}</Text>
+          {hint && <Text c="dimmed" fz="xs" mt={2}>{hint}</Text>}
+        </Box>
+        {icon && <ThemeIcon variant="light" color={color} size={42} radius="md" visibleFrom="sm">{icon}</ThemeIcon>}
+      </Group>
+    </Paper>
   );
 }
 
-export function Badge({ children, tone = 'neutral' }: { children: ReactNode; tone?: 'neutral' | 'good' | 'warn' | 'bad' | 'info' }) {
-  return <span className={`badge badge-${tone}`}>{children}</span>;
+export function Loading({ h = 160 }: { h?: number }) {
+  return <Center h={h}><Loader type="dots" /></Center>;
 }
 
-export const severityTone = (s: string) => (s === 'Critical' ? 'bad' : s === 'Warning' ? 'warn' : 'info');
-
-export function Loading({ text = 'Đang tải…' }: { text?: string }) {
-  return <div className="state"><span className="spinner" aria-hidden />{text}</div>;
+export function ErrorAlert({ error }: { error: unknown }) {
+  return <Alert color="red" variant="light" icon={<IconAlertTriangle size={18} />} title="Không tải được dữ liệu">{errorMessage(error)}</Alert>;
 }
 
-export function Empty({ children }: { children: ReactNode }) {
-  return <div className="state muted">{children}</div>;
-}
-
-export function ErrorBox({ error }: { error: unknown }) {
-  const msg = error instanceof ApiError ? error.message : error instanceof Error ? error.message : 'Đã có lỗi xảy ra';
-  return <div className="error-box" role="alert">{msg}</div>;
-}
-
-export function Modal({ title, onClose, children, footer }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode }) {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+export function EmptyState({ title, description, action, icon }: { title: string; description?: ReactNode; action?: ReactNode; icon?: ReactNode }) {
   return (
-    <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal" role="dialog" aria-modal="true" aria-label={title}>
-        <header className="modal-header">
-          <h2>{title}</h2>
-          <button className="icon-btn" onClick={onClose} aria-label="Đóng">✕</button>
-        </header>
-        <div className="modal-body">{children}</div>
-        {footer && <footer className="modal-footer">{footer}</footer>}
-      </div>
-    </div>
+    <Stack align="center" gap={6} py="xl" px="md" ta="center">
+      <ThemeIcon variant="light" color="gray" size={52} radius="xl">{icon ?? <IconInbox size={26} />}</ThemeIcon>
+      <Text fw={600} mt={4}>{title}</Text>
+      {description && <Text c="dimmed" fz="sm" maw={420}>{description}</Text>}
+      {action && <Box mt="xs">{action}</Box>}
+    </Stack>
   );
 }
 
-export function Progress({ value }: { value: number }) {
-  const v = Math.max(0, Math.min(100, value));
-  return <div className="progress" role="progressbar" aria-valuenow={v} aria-valuemin={0} aria-valuemax={100}><div style={{ width: `${v}%` }} /></div>;
+/** Bọc trạng thái truy vấn: đang tải / lỗi / có dữ liệu */
+export function QueryView<T>({ query, children, loaderHeight }: {
+  query: { isPending: boolean; isError: boolean; error: unknown; data: T | undefined };
+  children: (data: T) => ReactNode; loaderHeight?: number;
+}) {
+  if (query.isPending) return <Loading h={loaderHeight} />;
+  if (query.isError) return <ErrorAlert error={query.error} />;
+  return <>{children(query.data as T)}</>;
 }
 
-export function Switch({ checked, onChange, disabled, label }: { checked: boolean; onChange: (v: boolean) => void; disabled?: boolean; label: string }) {
-  return (
-    <button type="button" role="switch" aria-checked={checked} aria-label={label} disabled={disabled}
-      className={`switch ${checked ? 'on' : ''}`} onClick={() => onChange(!checked)}>
-      <span />
-    </button>
-  );
+export function Pager({ page, total, onChange }: { page: number; total: number; onChange: (p: number) => void }) {
+  if (total <= 1) return null;
+  return <Group justify="center" mt="md"><Pagination value={page} total={total} onChange={onChange} size="sm" /></Group>;
 }
 
-export function PageHeader({ title, subtitle, actions }: { title: ReactNode; subtitle?: ReactNode; actions?: ReactNode }) {
-  return (
-    <div className="page-header">
-      <div>
-        <h1>{title}</h1>
-        {subtitle && <p className="muted">{subtitle}</p>}
-      </div>
-      {actions && <div className="page-actions">{actions}</div>}
-    </div>
-  );
+/** Hộp thoại xác nhận xóa */
+export function confirmDelete(what: string, onConfirm: () => void, extra?: string) {
+  modals.openConfirmModal({
+    title: 'Xác nhận xóa',
+    children: <Text fz="sm">Bạn chắc chắn muốn xóa <b>{what}</b>?{extra ? ` ${extra}` : ''} Thao tác này không thể hoàn tác.</Text>,
+    labels: { confirm: 'Xóa', cancel: 'Hủy' },
+    confirmProps: { color: 'red' },
+    onConfirm,
+  });
+}
+
+export function confirmAction(title: string, message: ReactNode, confirm: string, onConfirm: () => void, color = 'leaf') {
+  modals.openConfirmModal({ title, children: <Text fz="sm">{message}</Text>, labels: { confirm, cancel: 'Hủy' }, confirmProps: { color }, onConfirm });
 }

@@ -47,7 +47,22 @@ dotnet test SmartFarm.slnx
 
 ## Giao diện web (React)
 
-Mã nguồn ở [frontend/](frontend/) (React + TypeScript + Vite). Gồm: tổng quan, nông trại (dự báo thời tiết), khu vực (biểu đồ cảm biến, bật/tắt bơm realtime, tưới ngay, lịch tưới), cảnh báo, thu hoạch & mã QR, báo cáo Excel/PDF, nhật ký thao tác, ảnh & tài liệu. Dùng tốt trên điện thoại.
+Mã nguồn ở [frontend/](frontend/) – React + TypeScript + Vite + [Mantine](https://mantine.dev) (giao diện sáng / tối, dùng tốt trên điện thoại).
+
+| Màn hình | Chức năng |
+|---|---|
+| Đăng nhập | Đăng nhập, quên mật khẩu, đặt lại mật khẩu qua email |
+| Tổng quan | Thiết bị online, cảnh báo, tưới hôm nay, doanh thu / lợi nhuận tháng, biểu đồ 12 tháng, sắp thu hoạch |
+| Nông trại | Thêm / sửa / xóa nông trại (tọa độ GPS), dự báo thời tiết, khu vực, thiết bị IoT (cấp / cấp lại API key), ảnh & tài liệu |
+| Khu vực | Số đo so với ngưỡng tối ưu, biểu đồ 24h–30 ngày, bật/tắt bơm – van – quạt realtime, tưới ngay, lịch tưới (hoãn khi mưa), luật tự động |
+| Vụ mùa | Tạo vụ, chuyển trạng thái, nhật ký canh tác (chi phí), thu hoạch, mã QR truy xuất, lợi nhuận & cơ cấu chi phí |
+| Thu hoạch & QR | Toàn bộ lô thu hoạch, in mã QR, ảnh lô hàng, xuất CSV |
+| Cảnh báo | Lọc theo mức độ / nông trại, xử lý từng cái hoặc tất cả; cảnh báo mới hiện ngay (SignalR) |
+| Báo cáo | Theo tháng / năm / nông trại, tải Excel & PDF |
+| Danh mục cây trồng | Ngưỡng nhiệt độ, độ ẩm, độ ẩm đất, pH, thời gian sinh trưởng (Admin / Manager sửa) |
+| Nhật ký thao tác | Ai làm gì, lúc nào, thay đổi trường nào (Admin / Manager) |
+| Người dùng | Tạo tài khoản, phân quyền, khóa / mở khóa, đặt lại mật khẩu (Admin) |
+| Hồ sơ | Thông tin cá nhân, đổi mật khẩu, nhận cảnh báo qua email / Telegram |
 
 **Chạy thử nhanh không cần SQL Server** (chế độ demo, dữ liệu mất khi tắt):
 ```bash

@@ -1,73 +1,78 @@
+import { Badge, Button, Card, Group, SegmentedControl, Select, Stack, Text } from '@mantine/core';
+import { IconCheck, IconChecks } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api } from '../api/client';
 import type { Alert, Paged } from '../api/types';
-import { useToast } from '../components/Toast';
-import { Badge, Card, Empty, ErrorBox, Loading, PageHeader, severityTone } from '../components/ui';
-import { fmtDateTime, severityLabel } from '../utils/format';
+import { confirmAction, EmptyState, PageHeader, Pager, QueryView } from '../components/ui';
+import { fmtDateTime, severityColor, severityLabel, severityOptions, timeAgo } from '../lib/format';
+import { notifyError, notifySuccess } from '../lib/notify';
+import { toOptions, useFarms } from '../lib/queries';
 
 export default function AlertsPage() {
   const qc = useQueryClient();
-  const toast = useToast();
-  const [resolved, setResolved] = useState(false);
-  const [severity, setSeverity] = useState('');
+  const [resolved, setResolved] = useState('open');
+  const [severity, setSeverity] = useState<string | null>(null);
+  const [farmId, setFarmId] = useState<string | null>(null);
   const [page, setPage] = useState(1);
+  const farms = useFarms();
   const q = useQuery({
-    queryKey: ['alerts', resolved, severity, page],
-    queryFn: () => api.get<Paged<Alert>>('/api/alerts', { isResolved: resolved, severity: severity || undefined, page, pageSize: 20 }),
+    queryKey: ['alerts', resolved, severity, farmId, page],
+    queryFn: () => api.get<Paged<Alert>>('/api/alerts', {
+      isResolved: resolved === 'done', severity: severity ?? undefined, farmId: farmId ?? undefined, page, pageSize: 20,
+    }),
   });
-  const refresh = () => { void qc.invalidateQueries({ queryKey: ['alerts'] }); void qc.invalidateQueries({ queryKey: ['overview'] }); };
-  const resolve = useMutation({ mutationFn: (id: number) => api.post(`/api/alerts/${id}/resolve`), onSettled: refresh });
+  const refresh = () => ['alerts', 'overview', 'farm-summary', 'zone-conditions'].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+  const resolve = useMutation({ mutationFn: (id: number) => api.post(`/api/alerts/${id}/resolve`), onError: (e) => notifyError(e), onSettled: refresh });
   const resolveAll = useMutation({
     mutationFn: () => api.post('/api/alerts/resolve-all'),
-    onSuccess: () => toast.show('Đã xử lý tất cả cảnh báo', 'success'),
-    onSettled: refresh,
+    onSuccess: () => notifySuccess('Đã xử lý tất cả cảnh báo'), onError: (e) => notifyError(e), onSettled: refresh,
   });
 
   return (
     <>
-      <PageHeader title="Cảnh báo" actions={!resolved && (q.data?.totalCount ?? 0) > 0 &&
-        <button className="btn" onClick={() => confirm('Đánh dấu tất cả cảnh báo là đã xử lý?') && resolveAll.mutate()}>Xử lý tất cả</button>} />
-      <div className="toolbar">
-        <div className="segmented">
-          <button className={!resolved ? 'active' : ''} onClick={() => { setResolved(false); setPage(1); }}>Chưa xử lý</button>
-          <button className={resolved ? 'active' : ''} onClick={() => { setResolved(true); setPage(1); }}>Đã xử lý</button>
-        </div>
-        <select value={severity} onChange={(e) => { setSeverity(e.target.value); setPage(1); }} aria-label="Mức độ">
-          <option value="">Mọi mức độ</option>
-          <option value="Critical">Khẩn cấp</option>
-          <option value="Warning">Cảnh báo</option>
-          <option value="Info">Thông tin</option>
-        </select>
-      </div>
-      <Card>
-        {q.isPending ? <Loading /> : q.isError ? <ErrorBox error={q.error} /> : q.data.items.length === 0 ? <Empty>Không có cảnh báo</Empty> : (
-          <ul className="list">
-            {q.data.items.map((a) => (
-              <li key={a.id} className="list-item">
-                <Badge tone={severityTone(a.severity)}>{severityLabel[a.severity]}</Badge>
-                <div className="grow">
-                  <div className="strong">{a.title}</div>
-                  <div className="muted small">{a.message}</div>
-                  <div className="muted small">{fmtDateTime(a.createdAt)}{a.isResolved && ` · xử lý bởi ${a.resolvedBy ?? '–'} lúc ${fmtDateTime(a.resolvedAt)}`}</div>
-                </div>
-                {!a.isResolved && <button className="btn btn-sm" disabled={resolve.isPending} onClick={() => resolve.mutate(a.id)}>Đã xử lý</button>}
-              </li>
+      <PageHeader title="Cảnh báo" description="Cảnh báo tự sinh khi số đo vượt ngưỡng tối ưu của cây trồng hoặc thiết bị mất kết nối"
+        actions={resolved === 'open' && (q.data?.totalCount ?? 0) > 0 && (
+          <Button variant="light" leftSection={<IconChecks size={16} />}
+            onClick={() => confirmAction('Xử lý tất cả', 'Đánh dấu toàn bộ cảnh báo đang mở là đã xử lý?', 'Đồng ý', () => resolveAll.mutate())}>
+            Xử lý tất cả
+          </Button>
+        )} />
+      <Group mb="md" gap="sm">
+        <SegmentedControl value={resolved} onChange={(v) => { setResolved(v); setPage(1); }}
+          data={[{ value: 'open', label: 'Chưa xử lý' }, { value: 'done', label: 'Đã xử lý' }]} />
+        <Select placeholder="Mọi mức độ" clearable value={severity} onChange={(v) => { setSeverity(v); setPage(1); }} data={severityOptions} w={170} />
+        <Select placeholder="Tất cả nông trại" clearable value={farmId} onChange={(v) => { setFarmId(v); setPage(1); }}
+          data={toOptions(farms.data?.items, (f) => f.name, (f) => f.id)} w={220} />
+      </Group>
+      <QueryView query={q}>
+        {(data) => data.items.length === 0 ? (
+          <Card><EmptyState title={resolved === 'open' ? 'Không có cảnh báo cần xử lý 🎉' : 'Chưa có cảnh báo đã xử lý'} /></Card>
+        ) : (
+          <Stack gap="sm">
+            {data.items.map((a) => (
+              <Card key={a.id} padding="md" style={{ borderLeft: `4px solid var(--mantine-color-${severityColor[a.severity]}-6)` }}>
+                <Group justify="space-between" wrap="nowrap" align="flex-start">
+                  <Stack gap={4} style={{ minWidth: 0 }}>
+                    <Group gap="xs">
+                      <Badge color={severityColor[a.severity]}>{severityLabel[a.severity]}</Badge>
+                      <Text fz="xs" c="dimmed" title={fmtDateTime(a.createdAt)}>{timeAgo(a.createdAt)}</Text>
+                    </Group>
+                    <Text fw={600}>{a.title}</Text>
+                    <Text fz="sm" c="dimmed">{a.message}</Text>
+                    {a.isResolved && <Text fz="xs" c="dimmed">✓ Xử lý bởi {a.resolvedBy ?? 'hệ thống'} lúc {fmtDateTime(a.resolvedAt)}</Text>}
+                  </Stack>
+                  {!a.isResolved && (
+                    <Button size="xs" variant="light" leftSection={<IconCheck size={14} />} loading={resolve.isPending && resolve.variables === a.id}
+                      onClick={() => resolve.mutate(a.id)}>Đã xử lý</Button>
+                  )}
+                </Group>
+              </Card>
             ))}
-          </ul>
+            <Pager page={page} total={data.totalPages} onChange={setPage} />
+          </Stack>
         )}
-        {q.data && q.data.totalPages > 1 && <Pager page={page} total={q.data.totalPages} onChange={setPage} />}
-      </Card>
+      </QueryView>
     </>
-  );
-}
-
-export function Pager({ page, total, onChange }: { page: number; total: number; onChange: (p: number) => void }) {
-  return (
-    <div className="pager">
-      <button className="btn btn-sm" disabled={page <= 1} onClick={() => onChange(page - 1)}>‹ Trước</button>
-      <span className="muted small">Trang {page}/{total}</span>
-      <button className="btn btn-sm" disabled={page >= total} onClick={() => onChange(page + 1)}>Sau ›</button>
-    </div>
   );
 }

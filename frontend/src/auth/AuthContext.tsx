@@ -1,11 +1,13 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { getSession, login as apiLogin, logout as apiLogout, onSessionChange, type Session } from '../api/client';
+import { getSession, login as apiLogin, logout as apiLogout, onSessionChange, setSession as setSessionStore, type Session } from '../api/client';
 import type { User } from '../api/types';
 
 interface AuthState {
   user: User | null;
   token: string | null;
   canManage: boolean; // Admin hoặc Manager
+  isAdmin: boolean;
+  updateUser: (u: User) => void;
   login: (email: string, password: string) => Promise<User>;
   logout: () => Promise<void>;
 }
@@ -21,6 +23,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     user,
     token: session?.token ?? null,
     canManage: user?.role === 'Admin' || user?.role === 'Manager',
+    isAdmin: user?.role === 'Admin',
+    updateUser: (u: User) => { if (session) setSessionStore({ ...session, user: { ...session.user, ...u } }); },
     login: apiLogin,
     logout: apiLogout,
   };
