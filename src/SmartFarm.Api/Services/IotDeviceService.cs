@@ -1,0 +1,111 @@
+using SmartFarm.Api.Common;
+using SmartFarm.Api.Data;
+using SmartFarm.Api.DTOs;
+using SmartFarm.Api.Entities;
+using Microsoft.EntityFrameworkCore;
+
+namespace SmartFarm.Api.Services;
+
+public interface IIotDeviceService
+{
+    Task<PagedResult<IotDevice>> GetPagedAsync(DeviceQuery query, CancellationToken ct = default);
+    Task<IotDevice> GetByIdAsync(int id, CancellationToken ct = default);
+    Task<DeviceCredentialsDto> CreateAsync(CreateIotDeviceDto dto, CancellationToken ct = default);
+    Task<IotDevice> UpdateAsync(int id, UpdateIotDeviceDto dto, CancellationToken ct = default);
+    Task<DeviceCredentialsDto> RegenerateKeyAsync(int id, CancellationToken ct = default);
+    Task DeleteAsync(int id, CancellationToken ct = default);
+
+    /// <summary>Xác thực thiết bị bằng mã + khóa API (dùng cho cổng IoT)</summary>
+    Task<IotDevice?> AuthenticateAsync(string deviceCode, string apiKey, CancellationToken ct = default);
+}
+
+public class IotDeviceService(AppDbContext db, IAccessService access) : IIotDeviceService
+{
+    public async Task<PagedResult<IotDevice>> GetPagedAsync(DeviceQuery q, CancellationToken ct = default)
+    {
+        var query = access.Devices().AsNoTracking();
+        if (q.FarmId.HasValue) query = query.Where(d => d.Zone!.FarmId == q.FarmId);
+        if (q.ZoneId.HasValue) query = query.Where(d => d.ZoneId == q.ZoneId);
+        if (q.DeviceType.HasValue) query = query.Where(d => d.DeviceType == q.DeviceType);
+        if (q.Status.HasValue) query = query.Where(d => d.Status == q.Status);
+        return await query.OrderBy(d => d.Id).ToPagedAsync(q, ct);
+    }
+
+    public Task<IotDevice> GetByIdAsync(int id, CancellationToken ct = default) => access.GetDeviceAsync(id, ct);
+
+    public async Task<DeviceCredentialsDto> CreateAsync(CreateIotDeviceDto dto, CancellationToken ct = default)
+    {
+        var zone = await access.GetZoneAsync(dto.ZoneId, ct);
+        var code = dto.DeviceCode.Trim().ToUpperInvariant();
+        if (await db.IotDevices.AnyAsync(d => d.DeviceCode == code, ct))
+            throw new ConflictException($"Mã thiết bị {code} đã được đăng ký");
+
+        var apiKey = SecurityHelper.GenerateToken();
+        var device = new IotDevice
+        {
+            ZoneId = zone.Id,
+            DeviceCode = code,
+            Name = dto.Name.Trim(),
+            DeviceType = dto.DeviceType,
+            Status = DeviceStatus.Offline, // chuyển Online khi thiết bị gửi heartbeat đầu tiên
+            IpAddress = dto.IpAddress,
+            FirmwareVersion = dto.FirmwareVersion,
+            ApiKeyHash = SecurityHelper.Sha256(apiKey),
+            CreatedAt = DateTime.UtcNow
+        };
+        db.IotDevices.Add(device);
+        await db.SaveChangesAsync(ct);
+        return new DeviceCredentialsDto { Device = device, ApiKey = apiKey };
+    }
+
+    public async Task<IotDevice> UpdateAsync(int id, UpdateIotDeviceDto dto, CancellationToken ct = default)
+    {
+        var device = await access.GetDeviceAsync(id, ct);
+        if (dto.ZoneId != device.ZoneId)
+        {
+            await access.GetZoneAsync(dto.ZoneId, ct);
+            // Luật tự động của khu vực cũ trỏ tới actuator của thiết bị này sẽ không còn đúng
+            var actuatorIds = db.Actuators.Where(a => a.IotDeviceId == id).Select(a => a.Id);
+            if (await db.AutomationRules.AnyAsync(r => actuatorIds.Contains(r.ActuatorId), ct))
+                throw new ConflictException("Thiết bị đang được dùng trong luật tự động hóa. Hãy xóa/sửa luật trước khi chuyển khu vực.");
+            device.ZoneId = dto.ZoneId;
+        }
+
+        device.Name = dto.Name.Trim();
+        device.DeviceType = dto.DeviceType;
+        device.IpAddress = dto.IpAddress;
+        device.FirmwareVersion = dto.FirmwareVersion;
+        if (dto.Status.HasValue) device.Status = dto.Status.Value;
+        await db.SaveChangesAsync(ct);
+        return device;
+    }
+
+    public async Task<DeviceCredentialsDto> RegenerateKeyAsync(int id, CancellationToken ct = default)
+    {
+        var device = await access.GetDeviceAsync(id, ct);
+        var apiKey = SecurityHelper.GenerateToken();
+        device.ApiKeyHash = SecurityHelper.Sha256(apiKey);
+        await db.SaveChangesAsync(ct);
+        return new DeviceCredentialsDto { Device = device, ApiKey = apiKey };
+    }
+
+    public async Task DeleteAsync(int id, CancellationToken ct = default)
+    {
+        var device = await access.GetDeviceAsync(id, ct);
+        var actuatorIds = db.Actuators.Where(a => a.IotDeviceId == id).Select(a => a.Id);
+
+        db.AutomationRules.RemoveRange(await db.AutomationRules.Where(r => actuatorIds.Contains(r.ActuatorId)).ToListAsync(ct));
+        var alerts = await db.Alerts.Where(a => a.IotDeviceId == id).ToListAsync(ct);
+        foreach (var a in alerts) a.IotDeviceId = null; // giữ lịch sử cảnh báo
+        db.IotDevices.Remove(device);
+        await db.SaveChangesAsync(ct);
+    }
+
+    public async Task<IotDevice?> AuthenticateAsync(string deviceCode, string apiKey, CancellationToken ct = default)
+    {
+        var code = deviceCode.Trim().ToUpperInvariant();
+        var device = await db.IotDevices.Include(d => d.Zone).FirstOrDefaultAsync(d => d.DeviceCode == code, ct);
+        if (device == null || !SecurityHelper.HashEquals(device.ApiKeyHash, apiKey)) return null;
+        return device;
+    }
+}

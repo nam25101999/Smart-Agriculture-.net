@@ -18,7 +18,7 @@ export default defineConfig({
   },
   build: {
     // Build thẳng vào wwwroot của API: một máy chủ phục vụ cả web lẫn API
-    outDir: '../wwwroot',
+    outDir: '../src/SmartFarm.Api/wwwroot',
     emptyOutDir: true,
   },
 });

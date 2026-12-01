@@ -102,7 +102,8 @@ Chưa khai báo `DEPLOY_HOST` thì bước triển khai tự bỏ qua (CI vẫn 
 1. Cài **ASP.NET Core 10 Hosting Bundle** và **SQL Server** (Express đủ dùng cho 1 nông trại vừa và nhỏ; giới hạn 10 GB dữ liệu).
 2. Build bản phát hành trên máy phát triển:
    ```powershell
-   dotnet publish Project.Farm.net.csproj -c Release -o C:\publish\smartfarm
+   cd frontend; npm ci; npm run build; cd ..
+   dotnet publish src\SmartFarm.Api\SmartFarm.Api.csproj -c Release -o C:\publish\smartfarm
    ```
 3. Chép thư mục sang máy chủ, tạo Website trong IIS trỏ tới thư mục đó.
 4. Application Pool: **.NET CLR = No Managed Code**.

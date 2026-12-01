@@ -29,7 +29,7 @@ Xem **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)**: Docker + HTTPS hoặc Windows/
 
 ### Local (SQL Server Express)
 ```powershell
-dotnet run --project Project.Farm.net.csproj
+dotnet run --project src/SmartFarm.Api
 ```
 - Swagger: http://localhost:5153/swagger
 - Lần chạy đầu tự `Migrate` và (môi trường Development) tạo dữ liệu mẫu.
@@ -42,7 +42,7 @@ API: http://localhost:8080/swagger
 
 ### Test
 ```powershell
-dotnet test Projectdotnet.slnx
+dotnet test SmartFarm.slnx
 ```
 
 ## Giao diện web (React)
@@ -52,11 +52,11 @@ Mã nguồn ở [frontend/](frontend/) (React + TypeScript + Vite). Gồm: tổn
 **Chạy thử nhanh không cần SQL Server** (chế độ demo, dữ liệu mất khi tắt):
 ```bash
 cd frontend && npm install && npm run build && cd ..
-Database__Provider=InMemory SmartFarm__SeedDemoData=true dotnet run
+Database__Provider=InMemory SmartFarm__SeedDemoData=true dotnet run --project src/SmartFarm.Api
 ```
-Mở http://localhost:5153 và đăng nhập bằng tài khoản mẫu bên dưới. Trên Windows PowerShell, đặt biến bằng `$env:Database__Provider="InMemory"; $env:SmartFarm__SeedDemoData="true"` trước `dotnet run`.
+Mở http://localhost:5153 và đăng nhập bằng tài khoản mẫu bên dưới. Trên Windows PowerShell, đặt biến bằng `$env:Database__Provider="InMemory"; $env:SmartFarm__SeedDemoData="true"` trước `dotnet run --project src/SmartFarm.Api`.
 
-**Phát triển giao diện** (tự tải lại khi sửa code): chạy API (`dotnet run`) rồi `cd frontend && npm run dev`, mở http://localhost:5173.
+**Phát triển giao diện** (tự tải lại khi sửa code): chạy API (`dotnet run --project src/SmartFarm.Api`) rồi `cd frontend && npm run dev`, mở http://localhost:5173.
 
 Khi build (`npm run build` hoặc Docker), giao diện được đặt vào `wwwroot/` và API phục vụ luôn: chỉ cần một máy chủ, một tên miền.
 
@@ -73,7 +73,7 @@ Mã nguồn ở [mobile/](mobile/) (Expo). Theo dõi cảm biến, bật/tắt b
 | binh.farmer@farmproject.vn | Farmer@123 | Farmer (Nông trại Xanh Bình) |
 | khoa.farmer@farmproject.vn | Farmer@123 | Farmer (Nông trại Minh Khoa) |
 
-Khóa API thiết bị mẫu: `devkey-{DeviceCode}`, ví dụ `DEV-A1-001` / `devkey-DEV-A1-001`. Xem thêm [Projectdotnet.http](Projectdotnet.http).
+Khóa API thiết bị mẫu: `devkey-{DeviceCode}`, ví dụ `DEV-A1-001` / `devkey-DEV-A1-001`. Xem thêm [SmartFarm.Api.http](src/SmartFarm.Api/SmartFarm.Api.http).
 
 ## Tích hợp phần cứng (ESP32 / Raspberry Pi)
 
@@ -192,15 +192,20 @@ DELETE /api/files/{id}
 ## Cấu trúc
 
 ```
-Controllers/     REST API (Auth, Users, Farms, Zones, Crops, PlantingSeasons, HarvestRecords,
-                 FarmActivities, IotDevices, Actuators, AutomationRules, IrrigationSchedules,
-                 SensorData, Alerts, Dashboard, DeviceGateway)
-Services/        Nghiệp vụ + engine: SensorProcessingService, ThresholdEvaluator, IrrigationEngine,
-                 ActuatorControlService, DeviceHealthService, AccessService (phân quyền dữ liệu)
-BackgroundJobs/  IrrigationSchedulerWorker, DeviceMonitorWorker, NotificationWorker
-Hubs/            FarmHub (SignalR)
-Entities/ Data/ Migrations/ DTOs/ Common/ Jwt/
-tests/           xUnit: unit + tích hợp HTTP (WebApplicationFactory)
-deploy/ docs/    Caddyfile, script sao lưu, hướng dẫn triển khai
-firmware/        Firmware ESP32 mẫu
+SmartFarm.slnx                 Solution (mở bằng Visual Studio / Rider)
+src/SmartFarm.Api/             Backend ASP.NET Core
+  Controllers/                 Mỗi file một controller REST (Farms, Zones, Crops, PlantingSeasons, HarvestRecords,
+                               FarmActivities, IotDevices, Actuators, AutomationRules, IrrigationSchedules,
+                               SensorData, Alerts, Dashboard, Reports, Files, AuditLogs, Trace, DeviceGateway...)
+  Services/                    Nghiệp vụ, mỗi file một service (kèm interface): IrrigationEngine, SensorProcessingService,
+                               ThresholdEvaluator, WeatherService, ReportService, TraceabilityService, FileService...
+  BackgroundJobs/              Bộ lập lịch tưới, giám sát thiết bị, gửi thông báo
+  Data/                        AppDbContext, nhật ký thao tác tự động, dữ liệu mẫu
+  Entities/ DTOs/ Common/ Jwt/ Hubs/ Migrations/
+  wwwroot/                     (tự sinh) bản build giao diện web
+tests/SmartFarm.Tests/         xUnit: unit + tích hợp HTTP (WebApplicationFactory)
+frontend/                      Giao diện web React + TypeScript (Vite)
+mobile/                        App mobile React Native (Expo)
+deploy/  docs/                 Caddy, script sao lưu / triển khai, hướng dẫn triển khai
+firmware/                      Firmware ESP32 mẫu
 ```

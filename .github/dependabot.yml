@@ -2,7 +2,7 @@
 version: 2
 updates:
   - package-ecosystem: nuget
-    directories: [ "/", "/tests/Project.Farm.Tests" ]
+    directories: [ "/src/SmartFarm.Api", "/tests/SmartFarm.Tests" ]
     schedule:
       interval: weekly
       day: monday

@@ -14,7 +14,7 @@ Báo cáo Excel/PDF, mã QR, nhật ký thao tác và phần cài đặt nằm t
 1. Cài app **Expo Go** trên điện thoại (Google Play / App Store).
 2. Chạy API để điện thoại trong **cùng mạng Wi-Fi** truy cập được (lắng nghe mọi địa chỉ, không chỉ localhost):
    ```bash
-   ASPNETCORE_URLS=http://0.0.0.0:5153 Database__Provider=InMemory SmartFarm__SeedDemoData=true dotnet run
+   ASPNETCORE_URLS=http://0.0.0.0:5153 Database__Provider=InMemory SmartFarm__SeedDemoData=true dotnet run --project src/SmartFarm.Api
    ```
    (Bỏ 2 biến `Database__...`, `SmartFarm__...` nếu dùng SQL Server thật. Có thể phải mở cổng 5153 trên tường lửa Windows.)
 3. Chạy app:
