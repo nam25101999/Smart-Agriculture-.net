@@ -4,6 +4,8 @@ using SmartFarm.Api.DTOs;
 using SmartFarm.Api.Entities;
 using Microsoft.EntityFrameworkCore;
 
+using SmartFarm.Api.Repositories;
+
 namespace SmartFarm.Api.Services;
 
 public interface ISensorDataService
@@ -19,13 +21,13 @@ public interface ISensorDataService
     Task<TelemetryResultDto> CreateManualAsync(CreateSensorDataDto dto, CancellationToken ct = default);
 }
 
-public class SensorDataService(AppDbContext db, IAccessService access, ISensorProcessingService processing)
+public class SensorDataService(IUnitOfWork uow, IAccessService access, ISensorProcessingService processing)
     : ISensorDataService
 {
     private IQueryable<SensorData> Scoped()
     {
         var zoneIds = access.Zones().Select(z => z.Id);
-        return db.SensorData.Where(s => s.ZoneId != null && zoneIds.Contains(s.ZoneId.Value));
+        return uow.SensorData.Query().Where(s => s.ZoneId != null && zoneIds.Contains(s.ZoneId.Value));
     }
 
     public async Task<PagedResult<SensorData>> GetPagedAsync(SensorDataQuery q, CancellationToken ct = default, int maxPageSize = 500)
@@ -33,7 +35,7 @@ public class SensorDataService(AppDbContext db, IAccessService access, ISensorPr
         var query = Filter(Scoped().AsNoTracking(), q.ZoneId, q.DeviceId, q.From, q.To);
         if (q.FarmId.HasValue)
         {
-            var farmZones = db.Zones.Where(z => z.FarmId == q.FarmId).Select(z => z.Id);
+            var farmZones = uow.Zones.Query().Where(z => z.FarmId == q.FarmId).Select(z => z.Id);
             query = query.Where(s => farmZones.Contains(s.ZoneId!.Value));
         }
         return await query.OrderByDescending(s => s.RecordedAt).ThenByDescending(s => s.Id).ToPagedAsync(q, ct, maxPageSize);
@@ -44,7 +46,7 @@ public class SensorDataService(AppDbContext db, IAccessService access, ISensorPr
         var query = Filter(Scoped().AsNoTracking(), q.ZoneId, q.DeviceId, q.From, q.To);
         if (q.FarmId.HasValue)
         {
-            var farmZones = db.Zones.Where(z => z.FarmId == q.FarmId).Select(z => z.Id);
+            var farmZones = uow.Zones.Query().Where(z => z.FarmId == q.FarmId).Select(z => z.Id);
             query = query.Where(s => farmZones.Contains(s.ZoneId!.Value));
         }
         if (!string.IsNullOrEmpty(q.Cursor))

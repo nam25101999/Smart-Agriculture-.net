@@ -40,7 +40,7 @@ public class NotificationTests
     }
 
     private static NotificationDispatcher Dispatcher(TestHost host, FakeEmail email, FakeTelegram tg) =>
-        new(host.Db, email, tg, Microsoft.Extensions.Logging.Abstractions.NullLogger<NotificationDispatcher>.Instance);
+        new(host.Get<SmartFarm.Api.Repositories.IUnitOfWork>(), email, tg, Microsoft.Extensions.Logging.Abstractions.NullLogger<NotificationDispatcher>.Instance);
 
     private static async Task<int> AlertAsync(TestHost host, Seed seed, AlertSeverity severity)
     {

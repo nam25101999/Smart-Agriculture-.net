@@ -4,6 +4,8 @@ using SmartFarm.Api.DTOs;
 using SmartFarm.Api.Entities;
 using Microsoft.EntityFrameworkCore;
 
+using SmartFarm.Api.Repositories;
+
 namespace SmartFarm.Api.Services;
 
 public interface IFarmService
@@ -17,7 +19,7 @@ public interface IFarmService
     Task<WeatherForecastDto> GetWeatherAsync(int id, CancellationToken ct = default);
 }
 
-public class FarmService(AppDbContext db, IAccessService access, ICurrentUser currentUser, IZoneService zoneService,
+public class FarmService(IUnitOfWork uow, IAccessService access, ICurrentUser currentUser, IZoneService zoneService,
     IFileService files, IWeatherService weather)
     : IFarmService
 {
@@ -44,8 +46,8 @@ public class FarmService(AppDbContext db, IAccessService access, ICurrentUser cu
             UserId = await ResolveOwnerAsync(dto.UserId, ct),
             CreatedAt = DateTime.UtcNow
         };
-        db.Farms.Add(farm);
-        await db.SaveChangesAsync(ct);
+        uow.Farms.Add(farm);
+        await uow.SaveChangesAsync(ct);
         return farm;
     }
 
@@ -60,7 +62,7 @@ public class FarmService(AppDbContext db, IAccessService access, ICurrentUser cu
         if (currentUser.CanAccessAllFarms && dto.UserId != farm.UserId)
             farm.UserId = await ResolveOwnerAsync(dto.UserId, ct);
         farm.UpdatedAt = DateTime.UtcNow;
-        await db.SaveChangesAsync(ct);
+        await uow.SaveChangesAsync(ct);
         return farm;
     }
 
@@ -76,16 +78,16 @@ public class FarmService(AppDbContext db, IAccessService access, ICurrentUser cu
     {
         var farm = await access.GetFarmAsync(id, ct);
 
-        if (await db.PlantingSeasons.AnyAsync(s => s.Zone!.FarmId == id, ct))
+        if (await uow.PlantingSeasons.AnyAsync(s => s.Zone!.FarmId == id, ct))
             throw new ConflictException("Nông trại còn dữ liệu vụ mùa. Hãy xóa các vụ mùa trước khi xóa nông trại.");
 
         // Dọn các bảng có FK NoAction (SQL Server không cho nhiều đường cascade)
-        db.Alerts.RemoveRange(await db.Alerts.Where(a => a.Zone!.FarmId == id).ToListAsync(ct));
-        db.AutomationRules.RemoveRange(await db.AutomationRules.Where(r => r.Zone!.FarmId == id).ToListAsync(ct));
-        db.IrrigationLogs.RemoveRange(await db.IrrigationLogs.Where(l => l.Zone!.FarmId == id).ToListAsync(ct));
-        var zoneIds = await db.Zones.Where(z => z.FarmId == id).Select(z => z.Id).ToListAsync(ct);
-        db.Farms.Remove(farm);
-        await db.SaveChangesAsync(ct);
+        uow.Alerts.RemoveRange(await uow.Alerts.Query().Where(a => a.Zone!.FarmId == id).ToListAsync(ct));
+        uow.AutomationRules.RemoveRange(await uow.AutomationRules.Query().Where(r => r.Zone!.FarmId == id).ToListAsync(ct));
+        uow.IrrigationLogs.RemoveRange(await uow.IrrigationLogs.Query().Where(l => l.Zone!.FarmId == id).ToListAsync(ct));
+        var zoneIds = await uow.Farms.GetZoneIdsAsync(id, ct);
+        uow.Farms.Remove(farm);
+        await uow.SaveChangesAsync(ct);
 
         await files.PurgeOwnersAsync(FileOwnerType.Farm, [id], ct);
         await files.PurgeOwnersAsync(FileOwnerType.Zone, zoneIds, ct);
@@ -94,9 +96,9 @@ public class FarmService(AppDbContext db, IAccessService access, ICurrentUser cu
     public async Task<FarmSummaryDto> GetSummaryAsync(int id, CancellationToken ct = default)
     {
         var farm = await access.GetFarmAsync(id, ct);
-        var zones = await db.Zones.AsNoTracking().Where(z => z.FarmId == id).OrderBy(z => z.Id).ToListAsync(ct);
+        var zones = await uow.Zones.QueryNoTracking().Where(z => z.FarmId == id).OrderBy(z => z.Id).ToListAsync(ct);
 
-        var harvest = await db.HarvestRecords.Where(h => h.PlantingSeason!.Zone!.FarmId == id)
+        var harvest = await uow.HarvestRecords.Query().Where(h => h.PlantingSeason!.Zone!.FarmId == id)
             .GroupBy(_ => 1)
             .Select(g => new { Kg = g.Sum(h => h.QuantityKg), Revenue = g.Sum(h => h.QuantityKg * (h.UnitPrice ?? 0)) })
             .FirstOrDefaultAsync(ct);
@@ -107,11 +109,11 @@ public class FarmService(AppDbContext db, IAccessService access, ICurrentUser cu
             FarmName = farm.Name,
             AreaM2 = farm.AreaM2,
             ZoneCount = zones.Count,
-            DeviceCount = await db.IotDevices.CountAsync(d => d.Zone!.FarmId == id, ct),
-            OnlineDeviceCount = await db.IotDevices.CountAsync(d => d.Zone!.FarmId == id && d.Status == DeviceStatus.Online, ct),
-            ActiveSeasonCount = await db.PlantingSeasons.CountAsync(s => s.Zone!.FarmId == id &&
+            DeviceCount = await uow.IotDevices.CountAsync(d => d.Zone!.FarmId == id, ct),
+            OnlineDeviceCount = await uow.IotDevices.CountAsync(d => d.Zone!.FarmId == id && d.Status == DeviceStatus.Online, ct),
+            ActiveSeasonCount = await uow.PlantingSeasons.CountAsync(s => s.Zone!.FarmId == id &&
                 (s.Status == SeasonStatus.Growing || s.Status == SeasonStatus.Harvesting), ct),
-            UnresolvedAlertCount = await db.Alerts.CountAsync(a => a.Zone!.FarmId == id && !a.IsResolved, ct),
+            UnresolvedAlertCount = await uow.Alerts.CountAsync(a => a.Zone!.FarmId == id && !a.IsResolved, ct),
             TotalHarvestKg = harvest?.Kg ?? 0,
             TotalRevenue = harvest?.Revenue ?? 0,
             Zones = await zoneService.BuildConditionsAsync(zones, ct)
@@ -123,7 +125,7 @@ public class FarmService(AppDbContext db, IAccessService access, ICurrentUser cu
         // Farmer luôn tạo nông trại cho chính mình
         if (!currentUser.CanAccessAllFarms) return currentUser.RequireUserId();
         if (requestedOwner == null) return currentUser.UserId;
-        if (!await db.Users.AnyAsync(u => u.Id == requestedOwner, ct))
+        if (!await uow.Users.AnyAsync(u => u.Id == requestedOwner, ct))
             throw new BadRequestException($"Người dùng #{requestedOwner} không tồn tại");
         return requestedOwner;
     }

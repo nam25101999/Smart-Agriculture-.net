@@ -4,6 +4,8 @@ using SmartFarm.Api.DTOs;
 using SmartFarm.Api.Entities;
 using Microsoft.EntityFrameworkCore;
 
+using SmartFarm.Api.Repositories;
+
 namespace SmartFarm.Api.Services;
 
 public interface IAlertService
@@ -18,7 +20,7 @@ public interface IAlertService
 }
 
 public class AlertService(
-    AppDbContext db,
+    IUnitOfWork uow,
     IAccessService access,
     ICurrentUser currentUser,
     IRealtimeNotifier notifier,
@@ -27,7 +29,7 @@ public class AlertService(
     private IQueryable<Alert> Scoped()
     {
         var zoneIds = access.Zones().Select(z => z.Id);
-        return db.Alerts.Where(a => zoneIds.Contains(a.ZoneId));
+        return uow.Alerts.Query().Where(a => zoneIds.Contains(a.ZoneId));
     }
 
     public async Task<PagedResult<Alert>> GetPagedAsync(AlertQuery q, CancellationToken ct = default)
@@ -50,7 +52,7 @@ public class AlertService(
     public async Task<Alert> CreateAsync(CreateAlertDto dto, CancellationToken ct = default)
     {
         var zone = await access.GetZoneAsync(dto.ZoneId, ct);
-        if (dto.IotDeviceId.HasValue && !await db.IotDevices.AnyAsync(d => d.Id == dto.IotDeviceId && d.ZoneId == zone.Id, ct))
+        if (dto.IotDeviceId.HasValue && !await uow.IotDevices.AnyAsync(d => d.Id == dto.IotDeviceId && d.ZoneId == zone.Id, ct))
             throw new BadRequestException("Thiết bị không thuộc khu vực đã chọn");
 
         var alert = new Alert
@@ -63,8 +65,8 @@ public class AlertService(
             Severity = dto.Severity,
             CreatedAt = DateTime.UtcNow
         };
-        db.Alerts.Add(alert);
-        await db.SaveChangesAsync(ct);
+        uow.Alerts.Add(alert);
+        await uow.SaveChangesAsync(ct);
         await notifier.PublishAsync(zone.FarmId, RealtimeEvents.AlertCreated, alert, ct);
         notificationQueue.Enqueue(alert.Id);
         return alert;
@@ -78,7 +80,7 @@ public class AlertService(
             alert.IsResolved = true;
             alert.ResolvedAt = DateTime.UtcNow;
             alert.ResolvedBy = currentUser.Name;
-            await db.SaveChangesAsync(ct);
+            await uow.SaveChangesAsync(ct);
         }
         return alert;
     }
@@ -95,7 +97,7 @@ public class AlertService(
             a.ResolvedAt = now;
             a.ResolvedBy = currentUser.Name;
         }
-        await db.SaveChangesAsync(ct);
+        await uow.SaveChangesAsync(ct);
         return alerts.Count;
     }
 
@@ -117,7 +119,7 @@ public class AlertService(
 
     public async Task DeleteAsync(int id, CancellationToken ct = default)
     {
-        db.Alerts.Remove(await GetByIdAsync(id, ct));
-        await db.SaveChangesAsync(ct);
+        uow.Alerts.Remove(await GetByIdAsync(id, ct));
+        await uow.SaveChangesAsync(ct);
     }
 }

@@ -4,6 +4,8 @@ using SmartFarm.Api.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
+using SmartFarm.Api.Repositories;
+
 namespace SmartFarm.Api.BackgroundJobs;
 
 /// <summary>Chạy lịch tưới đến hạn và tự tắt thiết bị hết giờ</summary>
@@ -55,16 +57,16 @@ public class DeviceMonitorWorker(
 
                 if (options.Value.SensorDataRetentionDays > 0 && DateTime.UtcNow - _lastCleanup > TimeSpan.FromDays(1))
                 {
-                    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+                    var uow = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
                     var cutoff = DateTime.UtcNow.AddDays(-options.Value.SensorDataRetentionDays);
-                    var deleted = await db.SensorData.Where(s => s.RecordedAt < cutoff).ExecuteDeleteAsync(stoppingToken);
+                    var deleted = await uow.SensorData.DeleteOlderThanAsync(cutoff, stoppingToken);
                     if (deleted > 0) logger.LogInformation("Retention: deleted {Count} sensor rows older than {Cutoff}", deleted, cutoff);
 
                     // Dọn token hết hạn / đã thu hồi quá 30 ngày và nhật ký thông báo cũ
                     var tokenCutoff = DateTime.UtcNow.AddDays(-30);
-                    await db.RefreshTokens.Where(t => t.ExpiresAt < tokenCutoff || t.RevokedAt < tokenCutoff).ExecuteDeleteAsync(stoppingToken);
-                    await db.PasswordResetTokens.Where(t => t.ExpiresAt < tokenCutoff).ExecuteDeleteAsync(stoppingToken);
-                    await db.NotificationLogs.Where(n => n.SentAt < cutoff).ExecuteDeleteAsync(stoppingToken);
+                    await uow.RefreshTokens.DeleteWhereAsync(t => t.ExpiresAt < tokenCutoff || t.RevokedAt < tokenCutoff, stoppingToken);
+                    await uow.PasswordResetTokens.DeleteWhereAsync(t => t.ExpiresAt < tokenCutoff, stoppingToken);
+                    await uow.NotificationLogs.DeleteWhereAsync(n => n.SentAt < cutoff, stoppingToken);
                     _lastCleanup = DateTime.UtcNow;
                 }
             }

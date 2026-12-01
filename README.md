@@ -206,6 +206,18 @@ DELETE /api/files/{id}
 - `url` dạng `/uploads/2026/12/<ngẫu-nhiên>.jpg` mở được không cần token: ảnh hiển thị trực tiếp trong `<img>`, tài liệu luôn được tải về. Tên ngẫu nhiên nên không đoán được, nhưng ai có link đều mở được. `downloadUrl` thì bắt buộc đăng nhập và giữ tên file gốc.
 - File lưu ở thư mục `uploads/` (Docker: volume `uploads-data`). Xóa đối tượng sẽ tự xóa file kèm theo.
 
+## Kiến trúc truy cập dữ liệu (Repository + Unit of Work)
+
+```
+Controller ──► Service (nghiệp vụ) ──► IUnitOfWork ──► IRepository<T> / IUserRepository ... ──► AppDbContext (EF Core) ──► SQL Server
+```
+
+- **`IRepository<T>`** (`Repositories/IRepository.cs`): thao tác chung cho mọi thực thể – `GetByIdAsync`, `Query` / `QueryNoTracking`, `AnyAsync`, `CountAsync`, `Add`, `Update`, `Remove`, `DeleteWhereAsync`.
+- **Repository riêng** kế thừa `IRepository<T>` và thêm truy vấn đặc thù: `IUserRepository.GetByEmailAsync`, `IFarmRepository.GetIdsOwnedByAsync`, `ISensorDataRepository.GetLatestForZoneAsync` / `DeleteOlderThanAsync`, `IHarvestRecordRepository.GetByTraceCodeAsync`.
+- **`IUnitOfWork`** gom tất cả repository dùng chung một phiên CSDL; mọi thay đổi được ghi cùng lúc bằng `SaveChangesAsync()` (một giao dịch). Đăng ký DI `Scoped` – mỗi request một Unit of Work.
+- Service, controller, hub, job nền **không phụ thuộc `AppDbContext`** – có test kiến trúc `RepositoryTests.Services_controllers_hubs_and_jobs_do_not_depend_on_DbContext` kiểm tra tự động.
+- Phân quyền dữ liệu: `AccessService` trả về truy vấn đã lọc theo người dùng (Farmer chỉ thấy nông trại của mình), dựng trên các repository.
+
 ## Cấu trúc
 
 ```
@@ -214,6 +226,7 @@ src/SmartFarm.Api/             Backend ASP.NET Core
   Controllers/                 Mỗi file một controller REST (Farms, Zones, Crops, PlantingSeasons, HarvestRecords,
                                FarmActivities, IotDevices, Actuators, AutomationRules, IrrigationSchedules,
                                SensorData, Alerts, Dashboard, Reports, Files, AuditLogs, Trace, DeviceGateway...)
+  Repositories/                Truy cập dữ liệu: IRepository<T>, repository riêng (User, Farm, SensorData, HarvestRecord), Unit of Work
   Services/                    Nghiệp vụ, mỗi file một service (kèm interface): IrrigationEngine, SensorProcessingService,
                                ThresholdEvaluator, WeatherService, ReportService, TraceabilityService, FileService...
   BackgroundJobs/              Bộ lập lịch tưới, giám sát thiết bị, gửi thông báo

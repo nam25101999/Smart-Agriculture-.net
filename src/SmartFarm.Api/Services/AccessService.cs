@@ -3,6 +3,8 @@ using SmartFarm.Api.Data;
 using SmartFarm.Api.Entities;
 using Microsoft.EntityFrameworkCore;
 
+using SmartFarm.Api.Repositories;
+
 namespace SmartFarm.Api.Services;
 
 /// <summary>
@@ -24,7 +26,7 @@ public interface IAccessService
     Task<PlantingSeason> GetSeasonAsync(int id, CancellationToken ct = default);
 }
 
-public class AccessService(AppDbContext db, ICurrentUser currentUser) : IAccessService
+public class AccessService(IUnitOfWork uow, ICurrentUser currentUser) : IAccessService
 {
     private bool All => currentUser.CanAccessAllFarms;
     private int Uid => currentUser.UserId ?? -1;
@@ -32,31 +34,31 @@ public class AccessService(AppDbContext db, ICurrentUser currentUser) : IAccessS
     public IQueryable<Farm> Farms()
     {
         var all = All; var uid = Uid;
-        return db.Farms.Where(f => all || f.UserId == uid);
+        return uow.Farms.Query().Where(f => all || f.UserId == uid);
     }
 
     public IQueryable<Zone> Zones()
     {
         var all = All; var uid = Uid;
-        return db.Zones.Where(z => all || z.Farm!.UserId == uid);
+        return uow.Zones.Query().Where(z => all || z.Farm!.UserId == uid);
     }
 
     public IQueryable<IotDevice> Devices()
     {
         var all = All; var uid = Uid;
-        return db.IotDevices.Where(d => all || d.Zone!.Farm!.UserId == uid);
+        return uow.IotDevices.Query().Where(d => all || d.Zone!.Farm!.UserId == uid);
     }
 
     public IQueryable<Actuator> Actuators()
     {
         var all = All; var uid = Uid;
-        return db.Actuators.Where(a => all || a.IotDevice!.Zone!.Farm!.UserId == uid);
+        return uow.Actuators.Query().Where(a => all || a.IotDevice!.Zone!.Farm!.UserId == uid);
     }
 
     public IQueryable<PlantingSeason> Seasons()
     {
         var all = All; var uid = Uid;
-        return db.PlantingSeasons.Where(s => all || s.Zone!.Farm!.UserId == uid);
+        return uow.PlantingSeasons.Query().Where(s => all || s.Zone!.Farm!.UserId == uid);
     }
 
     public async Task<Farm> GetFarmAsync(int id, CancellationToken ct = default) =>

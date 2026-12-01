@@ -4,6 +4,8 @@ using SmartFarm.Api.DTOs;
 using SmartFarm.Api.Entities;
 using Microsoft.EntityFrameworkCore;
 
+using SmartFarm.Api.Repositories;
+
 namespace SmartFarm.Api.Services;
 
 public interface IUserService
@@ -15,11 +17,11 @@ public interface IUserService
     Task DeleteAsync(int id, CancellationToken ct = default);
 }
 
-public class UserService(AppDbContext db, ICurrentUser currentUser, IFileService files) : IUserService
+public class UserService(IUnitOfWork uow, ICurrentUser currentUser, IFileService files) : IUserService
 {
     public async Task<PagedResult<UserResponseDto>> GetPagedAsync(UserQuery q, CancellationToken ct = default)
     {
-        var query = db.Users.AsNoTracking().AsQueryable();
+        var query = uow.Users.QueryNoTracking().AsQueryable();
         if (!string.IsNullOrWhiteSpace(q.Search))
         {
             var s = q.Search.Trim();
@@ -41,7 +43,7 @@ public class UserService(AppDbContext db, ICurrentUser currentUser, IFileService
     public async Task<UserResponseDto> GetByIdAsync(int id, CancellationToken ct = default)
     {
         EnsureSelfOrAdmin(id);
-        var user = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == id, ct)
+        var user = await uow.Users.QueryNoTracking().FirstOrDefaultAsync(u => u.Id == id, ct)
                    ?? throw new NotFoundException("Không tìm thấy người dùng!");
         return UserMapper.ToDto(user);
     }
@@ -49,7 +51,7 @@ public class UserService(AppDbContext db, ICurrentUser currentUser, IFileService
     public async Task<UserResponseDto> CreateAsync(CreateUserDto dto, CancellationToken ct = default)
     {
         var email = dto.Email.Trim().ToLowerInvariant();
-        if (await db.Users.AnyAsync(u => u.Email == email, ct))
+        if (await uow.Users.EmailExistsAsync(email, ct))
             throw new ConflictException("Email này đã được sử dụng!");
 
         var user = new User
@@ -61,15 +63,15 @@ public class UserService(AppDbContext db, ICurrentUser currentUser, IFileService
             Role = dto.Role,
             IsActive = true
         };
-        db.Users.Add(user);
-        await db.SaveChangesAsync(ct);
+        uow.Users.Add(user);
+        await uow.SaveChangesAsync(ct);
         return UserMapper.ToDto(user);
     }
 
     public async Task<UserResponseDto> UpdateAsync(int id, UpdateUserDto dto, CancellationToken ct = default)
     {
         EnsureSelfOrAdmin(id);
-        var user = await db.Users.FirstOrDefaultAsync(u => u.Id == id, ct)
+        var user = await uow.Users.Query().FirstOrDefaultAsync(u => u.Id == id, ct)
                    ?? throw new NotFoundException("Không tìm thấy người dùng!");
 
         user.FullName = dto.FullName.Trim();
@@ -103,21 +105,21 @@ public class UserService(AppDbContext db, ICurrentUser currentUser, IFileService
         // Tài khoản bị khóa hoặc đổi mật khẩu => thu hồi mọi refresh token
         if (!user.IsActive || !string.IsNullOrWhiteSpace(dto.NewPassword))
         {
-            var tokens = await db.RefreshTokens.Where(t => t.UserId == id && t.RevokedAt == null).ToListAsync(ct);
+            var tokens = await uow.RefreshTokens.Query().Where(t => t.UserId == id && t.RevokedAt == null).ToListAsync(ct);
             foreach (var t in tokens) t.RevokedAt = DateTime.UtcNow;
         }
 
-        await db.SaveChangesAsync(ct);
+        await uow.SaveChangesAsync(ct);
         return UserMapper.ToDto(user);
     }
 
     public async Task DeleteAsync(int id, CancellationToken ct = default)
     {
         if (id == currentUser.UserId) throw new BadRequestException("Không thể tự xóa tài khoản của mình");
-        var user = await db.Users.FirstOrDefaultAsync(u => u.Id == id, ct)
+        var user = await uow.Users.Query().FirstOrDefaultAsync(u => u.Id == id, ct)
                    ?? throw new NotFoundException("Không tìm thấy người dùng!");
-        db.Users.Remove(user); // Nông trại của user sẽ được gỡ chủ sở hữu (SetNull)
-        await db.SaveChangesAsync(ct);
+        uow.Users.Remove(user); // Nông trại của user sẽ được gỡ chủ sở hữu (SetNull)
+        await uow.SaveChangesAsync(ct);
         await files.PurgeOwnersAsync(FileOwnerType.User, [id], ct);
     }
 

@@ -8,6 +8,8 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 
+using SmartFarm.Api.Repositories;
+
 namespace SmartFarm.Api.Controllers;
 
 /// <summary>
@@ -22,7 +24,7 @@ namespace SmartFarm.Api.Controllers;
 public class DeviceGatewayController(
     IIotDeviceService devices,
     ISensorProcessingService processing,
-    AppDbContext db) : ControllerBase
+    IUnitOfWork uow) : ControllerBase
 {
     public const string CodeHeader = "X-Device-Code";
     public const string KeyHeader = "X-Device-Key";
@@ -54,7 +56,7 @@ public class DeviceGatewayController(
         if (device.Status is DeviceStatus.Offline or DeviceStatus.Error) device.Status = DeviceStatus.Online;
         if (dto.FirmwareVersion != null) device.FirmwareVersion = dto.FirmwareVersion;
         device.IpAddress = dto.IpAddress ?? HttpContext.Connection.RemoteIpAddress?.ToString() ?? device.IpAddress;
-        await db.SaveChangesAsync(ct);
+        await uow.SaveChangesAsync(ct);
         return Ok(await GetCommandsAsync(device.Id, ct));
     }
 
@@ -74,7 +76,7 @@ public class DeviceGatewayController(
         ?? throw new UnauthorizedException("Mã thiết bị hoặc khóa API không hợp lệ");
 
     private Task<List<ActuatorCommandDto>> GetCommandsAsync(int deviceId, CancellationToken ct) =>
-        db.Actuators.AsNoTracking().Where(a => a.IotDeviceId == deviceId).OrderBy(a => a.ChannelPin)
+        uow.Actuators.QueryNoTracking().Where(a => a.IotDeviceId == deviceId).OrderBy(a => a.ChannelPin)
             .Select(a => new ActuatorCommandDto
             {
                 ActuatorId = a.Id,

@@ -4,6 +4,8 @@ using SmartFarm.Api.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
+using SmartFarm.Api.Repositories;
+
 namespace SmartFarm.Api.Services;
 
 public interface IDeviceHealthService
@@ -13,7 +15,7 @@ public interface IDeviceHealthService
 }
 
 public class DeviceHealthService(
-    AppDbContext db,
+    IUnitOfWork uow,
     IAlertRaiser alertRaiser,
     IRealtimeNotifier notifier,
     INotificationQueue notificationQueue,
@@ -24,7 +26,7 @@ public class DeviceHealthService(
     {
         var threshold = utcNow.AddMinutes(-options.Value.DeviceOfflineAfterMinutes);
 
-        var stale = await db.IotDevices
+        var stale = await uow.IotDevices.Query()
             .Include(d => d.Zone)
             .Where(d => d.Status == DeviceStatus.Online && (d.LastPingAt == null || d.LastPingAt < threshold))
             .ToListAsync(ct);
@@ -44,7 +46,7 @@ public class DeviceHealthService(
 
         if (stale.Count == 0) return 0;
 
-        await db.SaveChangesAsync(ct);
+        await uow.SaveChangesAsync(ct);
         logger.LogWarning("{Count} device(s) marked offline", stale.Count);
 
         foreach (var d in stale.Where(d => d.Zone != null))

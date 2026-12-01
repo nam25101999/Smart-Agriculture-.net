@@ -4,6 +4,8 @@ using SmartFarm.Api.DTOs;
 using SmartFarm.Api.Entities;
 using Microsoft.EntityFrameworkCore;
 
+using SmartFarm.Api.Repositories;
+
 namespace SmartFarm.Api.Services;
 
 public interface IZoneService
@@ -17,7 +19,7 @@ public interface IZoneService
     Task<List<ZoneConditionsDto>> BuildConditionsAsync(IReadOnlyList<Zone> zones, CancellationToken ct = default);
 }
 
-public class ZoneService(AppDbContext db, IAccessService access, IFileService files) : IZoneService
+public class ZoneService(IUnitOfWork uow, IAccessService access, IFileService files) : IZoneService
 {
     public async Task<PagedResult<Zone>> GetPagedAsync(ZoneQuery q, CancellationToken ct = default)
     {
@@ -45,15 +47,15 @@ public class ZoneService(AppDbContext db, IAccessService access, IFileService fi
             IsActive = true,
             CreatedAt = DateTime.UtcNow
         };
-        db.Zones.Add(zone);
-        await db.SaveChangesAsync(ct);
+        uow.Zones.Add(zone);
+        await uow.SaveChangesAsync(ct);
         return zone;
     }
 
     public async Task<Zone> UpdateAsync(int id, UpdateZoneDto dto, CancellationToken ct = default)
     {
         var zone = await access.GetZoneAsync(id, ct);
-        var farm = await db.Farms.FirstAsync(f => f.Id == zone.FarmId, ct);
+        var farm = await uow.Farms.Query().FirstAsync(f => f.Id == zone.FarmId, ct);
         await EnsureAreaFitsAsync(farm, dto.AreaM2, zone.Id, ct);
 
         zone.Name = dto.Name.Trim();
@@ -61,21 +63,21 @@ public class ZoneService(AppDbContext db, IAccessService access, IFileService fi
         zone.AreaM2 = dto.AreaM2;
         zone.SoilType = dto.SoilType;
         zone.IsActive = dto.IsActive;
-        await db.SaveChangesAsync(ct);
+        await uow.SaveChangesAsync(ct);
         return zone;
     }
 
     public async Task DeleteAsync(int id, CancellationToken ct = default)
     {
         var zone = await access.GetZoneAsync(id, ct);
-        if (await db.PlantingSeasons.AnyAsync(s => s.ZoneId == id, ct))
+        if (await uow.PlantingSeasons.AnyAsync(s => s.ZoneId == id, ct))
             throw new ConflictException("Khu vực còn dữ liệu vụ mùa. Hãy xóa vụ mùa hoặc chuyển khu vực sang không hoạt động.");
 
-        db.Alerts.RemoveRange(await db.Alerts.Where(a => a.ZoneId == id).ToListAsync(ct));
-        db.AutomationRules.RemoveRange(await db.AutomationRules.Where(r => r.ZoneId == id).ToListAsync(ct));
-        db.IrrigationLogs.RemoveRange(await db.IrrigationLogs.Where(l => l.ZoneId == id).ToListAsync(ct));
-        db.Zones.Remove(zone);
-        await db.SaveChangesAsync(ct);
+        uow.Alerts.RemoveRange(await uow.Alerts.Query().Where(a => a.ZoneId == id).ToListAsync(ct));
+        uow.AutomationRules.RemoveRange(await uow.AutomationRules.Query().Where(r => r.ZoneId == id).ToListAsync(ct));
+        uow.IrrigationLogs.RemoveRange(await uow.IrrigationLogs.Query().Where(l => l.ZoneId == id).ToListAsync(ct));
+        uow.Zones.Remove(zone);
+        await uow.SaveChangesAsync(ct);
         await files.PurgeOwnersAsync(FileOwnerType.Zone, [id], ct);
     }
 
@@ -90,12 +92,12 @@ public class ZoneService(AppDbContext db, IAccessService access, IFileService fi
         var result = new List<ZoneConditionsDto>();
         foreach (var zone in zones)
         {
-            var latest = await db.SensorData.AsNoTracking()
+            var latest = await uow.SensorData.QueryNoTracking()
                 .Where(s => s.ZoneId == zone.Id)
                 .OrderByDescending(s => s.RecordedAt)
                 .FirstOrDefaultAsync(ct);
 
-            var season = await db.PlantingSeasons.AsNoTracking().Include(s => s.Crop)
+            var season = await uow.PlantingSeasons.QueryNoTracking().Include(s => s.Crop)
                 .Where(s => s.ZoneId == zone.Id && (s.Status == SeasonStatus.Growing || s.Status == SeasonStatus.Harvesting))
                 .OrderByDescending(s => s.StartDate)
                 .FirstOrDefaultAsync(ct);
@@ -108,8 +110,8 @@ public class ZoneService(AppDbContext db, IAccessService access, IFileService fi
                 CurrentCrop = crop?.Name,
                 ActiveSeasonCode = season?.SeasonCode,
                 LatestReading = latest,
-                ActiveActuators = await db.Actuators.CountAsync(a => a.IotDevice!.ZoneId == zone.Id && a.IsActive, ct),
-                UnresolvedAlerts = await db.Alerts.CountAsync(a => a.ZoneId == zone.Id && !a.IsResolved, ct),
+                ActiveActuators = await uow.Actuators.CountAsync(a => a.IotDevice!.ZoneId == zone.Id && a.IsActive, ct),
+                UnresolvedAlerts = await uow.Alerts.CountAsync(a => a.ZoneId == zone.Id && !a.IsResolved, ct),
                 Metrics =
                 [
                     Metric("Temperature", latest?.Temperature, crop?.OptimalTempMin, crop?.OptimalTempMax),
@@ -135,7 +137,7 @@ public class ZoneService(AppDbContext db, IAccessService access, IFileService fi
 
     private async Task EnsureAreaFitsAsync(Farm farm, decimal area, int? excludeZoneId, CancellationToken ct)
     {
-        var used = await db.Zones.Where(z => z.FarmId == farm.Id && z.Id != excludeZoneId)
+        var used = await uow.Zones.Query().Where(z => z.FarmId == farm.Id && z.Id != excludeZoneId)
             .SumAsync(z => (decimal?)z.AreaM2, ct) ?? 0;
         if (used + area > farm.AreaM2)
             throw new BadRequestException(

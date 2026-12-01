@@ -5,6 +5,8 @@ using SmartFarm.Api.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
+using SmartFarm.Api.Repositories;
+
 namespace SmartFarm.Api.Services;
 
 public interface IReportService
@@ -13,7 +15,7 @@ public interface IReportService
 }
 
 public class ReportService(
-    AppDbContext db,
+    IUnitOfWork uow,
     IAccessService access,
     ICurrentUser currentUser,
     IOptions<SmartFarmOptions> options) : IReportService
@@ -34,18 +36,18 @@ public class ReportService(
         if (q.FarmId.HasValue) seasons = seasons.Where(s => s.Zone!.FarmId == q.FarmId);
         var seasonIds = seasons.Select(s => s.Id);
 
-        var harvests = await db.HarvestRecords.AsNoTracking()
+        var harvests = await uow.HarvestRecords.QueryNoTracking()
             .Where(h => seasonIds.Contains(h.PlantingSeasonId) && h.HarvestDate >= fromUtc && h.HarvestDate < toUtc)
             .Select(h => new { h.PlantingSeasonId, h.HarvestDate, h.QuantityKg, Revenue = h.QuantityKg * (h.UnitPrice ?? 0) })
             .ToListAsync(ct);
 
-        var activities = await db.FarmActivities.AsNoTracking()
+        var activities = await uow.FarmActivities.QueryNoTracking()
             .Where(a => seasonIds.Contains(a.PlantingSeasonId) && a.PerformedAt >= fromUtc && a.PerformedAt < toUtc)
             .Select(a => new { a.PlantingSeasonId, a.PerformedAt, a.ActivityType, a.Cost })
             .ToListAsync(ct);
 
         var involved = harvests.Select(h => h.PlantingSeasonId).Concat(activities.Select(a => a.PlantingSeasonId)).Distinct().ToList();
-        var seasonInfo = await db.PlantingSeasons.AsNoTracking()
+        var seasonInfo = await uow.PlantingSeasons.QueryNoTracking()
             .Where(s => involved.Contains(s.Id))
             .Select(s => new
             {

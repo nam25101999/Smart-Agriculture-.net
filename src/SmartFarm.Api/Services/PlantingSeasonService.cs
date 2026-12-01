@@ -4,6 +4,8 @@ using SmartFarm.Api.DTOs;
 using SmartFarm.Api.Entities;
 using Microsoft.EntityFrameworkCore;
 
+using SmartFarm.Api.Repositories;
+
 namespace SmartFarm.Api.Services;
 
 public interface IPlantingSeasonService
@@ -17,7 +19,7 @@ public interface IPlantingSeasonService
     Task<SeasonSummaryDto> GetSummaryAsync(int id, CancellationToken ct = default);
 }
 
-public class PlantingSeasonService(AppDbContext db, IAccessService access, IFileService files) : IPlantingSeasonService
+public class PlantingSeasonService(IUnitOfWork uow, IAccessService access, IFileService files) : IPlantingSeasonService
 {
     /// <summary>Máy trạng thái vụ mùa</summary>
     private static readonly Dictionary<SeasonStatus, SeasonStatus[]> Transitions = new()
@@ -46,7 +48,7 @@ public class PlantingSeasonService(AppDbContext db, IAccessService access, IFile
     public async Task<PlantingSeason> CreateAsync(CreatePlantingSeasonDto dto, CancellationToken ct = default)
     {
         var zone = await access.GetZoneAsync(dto.ZoneId, ct);
-        var crop = await db.Crops.FirstOrDefaultAsync(c => c.Id == dto.CropId, ct)
+        var crop = await uow.Crops.Query().FirstOrDefaultAsync(c => c.Id == dto.CropId, ct)
                    ?? throw new BadRequestException($"Cây trồng #{dto.CropId} không tồn tại");
 
         if (dto.Status == SeasonStatus.Growing || dto.Status == SeasonStatus.Harvesting)
@@ -55,7 +57,7 @@ public class PlantingSeasonService(AppDbContext db, IAccessService access, IFile
         var code = string.IsNullOrWhiteSpace(dto.SeasonCode)
             ? await GenerateCodeAsync(zone.Id, dto.StartDate, ct)
             : dto.SeasonCode.Trim().ToUpperInvariant();
-        if (await db.PlantingSeasons.AnyAsync(s => s.SeasonCode == code, ct))
+        if (await uow.PlantingSeasons.AnyAsync(s => s.SeasonCode == code, ct))
             throw new ConflictException($"Mã vụ mùa {code} đã tồn tại");
 
         var season = new PlantingSeason
@@ -71,8 +73,8 @@ public class PlantingSeasonService(AppDbContext db, IAccessService access, IFile
             Notes = dto.Notes,
             CreatedAt = DateTime.UtcNow
         };
-        db.PlantingSeasons.Add(season);
-        await db.SaveChangesAsync(ct);
+        uow.PlantingSeasons.Add(season);
+        await uow.SaveChangesAsync(ct);
         return season;
     }
 
@@ -86,7 +88,7 @@ public class PlantingSeasonService(AppDbContext db, IAccessService access, IFile
         season.ExpectedHarvestDate = dto.ExpectedHarvestDate;
         season.EstimatedYieldKg = dto.EstimatedYieldKg;
         season.Notes = dto.Notes;
-        await db.SaveChangesAsync(ct);
+        await uow.SaveChangesAsync(ct);
         return season;
     }
 
@@ -105,20 +107,20 @@ public class PlantingSeasonService(AppDbContext db, IAccessService access, IFile
         if (dto.Status == SeasonStatus.Completed)
         {
             season.ActualHarvestDate = dto.ActualHarvestDate
-                ?? await db.HarvestRecords.Where(h => h.PlantingSeasonId == id).MaxAsync(h => (DateTime?)h.HarvestDate, ct)
+                ?? await uow.HarvestRecords.Query().Where(h => h.PlantingSeasonId == id).MaxAsync(h => (DateTime?)h.HarvestDate, ct)
                 ?? DateTime.UtcNow;
         }
-        await db.SaveChangesAsync(ct);
+        await uow.SaveChangesAsync(ct);
         return season;
     }
 
     public async Task DeleteAsync(int id, CancellationToken ct = default)
     {
         var season = await access.GetSeasonAsync(id, ct);
-        var activityIds = await db.FarmActivities.Where(a => a.PlantingSeasonId == id).Select(a => a.Id).ToListAsync(ct);
-        var harvestIds = await db.HarvestRecords.Where(h => h.PlantingSeasonId == id).Select(h => h.Id).ToListAsync(ct);
-        db.PlantingSeasons.Remove(season); // thu hoạch + nhật ký canh tác cascade theo
-        await db.SaveChangesAsync(ct);
+        var activityIds = await uow.FarmActivities.Query().Where(a => a.PlantingSeasonId == id).Select(a => a.Id).ToListAsync(ct);
+        var harvestIds = await uow.HarvestRecords.Query().Where(h => h.PlantingSeasonId == id).Select(h => h.Id).ToListAsync(ct);
+        uow.PlantingSeasons.Remove(season); // thu hoạch + nhật ký canh tác cascade theo
+        await uow.SaveChangesAsync(ct);
 
         await files.PurgeOwnersAsync(FileOwnerType.PlantingSeason, [id], ct);
         await files.PurgeOwnersAsync(FileOwnerType.FarmActivity, activityIds, ct);
@@ -128,7 +130,7 @@ public class PlantingSeasonService(AppDbContext db, IAccessService access, IFile
     public async Task<SeasonSummaryDto> GetSummaryAsync(int id, CancellationToken ct = default)
     {
         await access.GetSeasonAsync(id, ct);
-        var s = await db.PlantingSeasons.AsNoTracking()
+        var s = await uow.PlantingSeasons.QueryNoTracking()
             .Include(x => x.Crop).Include(x => x.Zone)
             .Include(x => x.HarvestRecords).Include(x => x.Activities)
             .AsSplitQuery()
@@ -166,7 +168,7 @@ public class PlantingSeasonService(AppDbContext db, IAccessService access, IFile
 
     private async Task EnsureNoOtherActiveSeasonAsync(int zoneId, int? excludeId, CancellationToken ct)
     {
-        var other = await db.PlantingSeasons.Where(s => s.ZoneId == zoneId && s.Id != excludeId &&
+        var other = await uow.PlantingSeasons.Query().Where(s => s.ZoneId == zoneId && s.Id != excludeId &&
                 (s.Status == SeasonStatus.Growing || s.Status == SeasonStatus.Harvesting))
             .Select(s => s.SeasonCode).FirstOrDefaultAsync(ct);
         if (other != null)
@@ -176,10 +178,10 @@ public class PlantingSeasonService(AppDbContext db, IAccessService access, IFile
     private async Task<string> GenerateCodeAsync(int zoneId, DateTime start, CancellationToken ct)
     {
         var prefix = $"VU-{start:yyyy}-Z{zoneId}-";
-        var n = await db.PlantingSeasons.CountAsync(s => s.SeasonCode.StartsWith(prefix), ct) + 1;
+        var n = await uow.PlantingSeasons.CountAsync(s => s.SeasonCode.StartsWith(prefix), ct) + 1;
         string code;
         do { code = $"{prefix}{n++:00}"; }
-        while (await db.PlantingSeasons.AnyAsync(s => s.SeasonCode == code, ct));
+        while (await uow.PlantingSeasons.AnyAsync(s => s.SeasonCode == code, ct));
         return code;
     }
 }

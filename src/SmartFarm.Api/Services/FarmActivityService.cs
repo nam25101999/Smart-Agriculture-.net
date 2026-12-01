@@ -4,6 +4,8 @@ using SmartFarm.Api.DTOs;
 using SmartFarm.Api.Entities;
 using Microsoft.EntityFrameworkCore;
 
+using SmartFarm.Api.Repositories;
+
 namespace SmartFarm.Api.Services;
 
 public interface IFarmActivityService
@@ -15,12 +17,12 @@ public interface IFarmActivityService
     Task DeleteAsync(int id, CancellationToken ct = default);
 }
 
-public class FarmActivityService(AppDbContext db, IAccessService access, IFileService files) : IFarmActivityService
+public class FarmActivityService(IUnitOfWork uow, IAccessService access, IFileService files) : IFarmActivityService
 {
     private IQueryable<FarmActivity> Scoped()
     {
         var seasonIds = access.Seasons().Select(s => s.Id);
-        return db.FarmActivities.Where(a => seasonIds.Contains(a.PlantingSeasonId));
+        return uow.FarmActivities.Query().Where(a => seasonIds.Contains(a.PlantingSeasonId));
     }
 
     public async Task<PagedResult<FarmActivity>> GetPagedAsync(ActivityQuery q, CancellationToken ct = default)
@@ -42,8 +44,8 @@ public class FarmActivityService(AppDbContext db, IAccessService access, IFileSe
         var season = await access.GetSeasonAsync(dto.PlantingSeasonId, ct);
         var activity = new FarmActivity { PlantingSeasonId = season.Id, CreatedAt = DateTime.UtcNow };
         Map(dto, activity);
-        db.FarmActivities.Add(activity);
-        await db.SaveChangesAsync(ct);
+        uow.FarmActivities.Add(activity);
+        await uow.SaveChangesAsync(ct);
         return activity;
     }
 
@@ -53,14 +55,14 @@ public class FarmActivityService(AppDbContext db, IAccessService access, IFileSe
         if (dto.PlantingSeasonId != activity.PlantingSeasonId)
             activity.PlantingSeasonId = (await access.GetSeasonAsync(dto.PlantingSeasonId, ct)).Id;
         Map(dto, activity);
-        await db.SaveChangesAsync(ct);
+        await uow.SaveChangesAsync(ct);
         return activity;
     }
 
     public async Task DeleteAsync(int id, CancellationToken ct = default)
     {
-        db.FarmActivities.Remove(await GetByIdAsync(id, ct));
-        await db.SaveChangesAsync(ct);
+        uow.FarmActivities.Remove(await GetByIdAsync(id, ct));
+        await uow.SaveChangesAsync(ct);
         await files.PurgeOwnersAsync(FileOwnerType.FarmActivity, [id], ct);
     }
 

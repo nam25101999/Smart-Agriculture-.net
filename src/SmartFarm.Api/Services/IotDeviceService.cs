@@ -4,6 +4,8 @@ using SmartFarm.Api.DTOs;
 using SmartFarm.Api.Entities;
 using Microsoft.EntityFrameworkCore;
 
+using SmartFarm.Api.Repositories;
+
 namespace SmartFarm.Api.Services;
 
 public interface IIotDeviceService
@@ -19,7 +21,7 @@ public interface IIotDeviceService
     Task<IotDevice?> AuthenticateAsync(string deviceCode, string apiKey, CancellationToken ct = default);
 }
 
-public class IotDeviceService(AppDbContext db, IAccessService access) : IIotDeviceService
+public class IotDeviceService(IUnitOfWork uow, IAccessService access) : IIotDeviceService
 {
     public async Task<PagedResult<IotDevice>> GetPagedAsync(DeviceQuery q, CancellationToken ct = default)
     {
@@ -37,7 +39,7 @@ public class IotDeviceService(AppDbContext db, IAccessService access) : IIotDevi
     {
         var zone = await access.GetZoneAsync(dto.ZoneId, ct);
         var code = dto.DeviceCode.Trim().ToUpperInvariant();
-        if (await db.IotDevices.AnyAsync(d => d.DeviceCode == code, ct))
+        if (await uow.IotDevices.AnyAsync(d => d.DeviceCode == code, ct))
             throw new ConflictException($"Mã thiết bị {code} đã được đăng ký");
 
         var apiKey = SecurityHelper.GenerateToken();
@@ -53,8 +55,8 @@ public class IotDeviceService(AppDbContext db, IAccessService access) : IIotDevi
             ApiKeyHash = SecurityHelper.Sha256(apiKey),
             CreatedAt = DateTime.UtcNow
         };
-        db.IotDevices.Add(device);
-        await db.SaveChangesAsync(ct);
+        uow.IotDevices.Add(device);
+        await uow.SaveChangesAsync(ct);
         return new DeviceCredentialsDto { Device = device, ApiKey = apiKey };
     }
 
@@ -65,8 +67,8 @@ public class IotDeviceService(AppDbContext db, IAccessService access) : IIotDevi
         {
             await access.GetZoneAsync(dto.ZoneId, ct);
             // Luật tự động của khu vực cũ trỏ tới actuator của thiết bị này sẽ không còn đúng
-            var actuatorIds = db.Actuators.Where(a => a.IotDeviceId == id).Select(a => a.Id);
-            if (await db.AutomationRules.AnyAsync(r => actuatorIds.Contains(r.ActuatorId), ct))
+            var actuatorIds = uow.Actuators.Query().Where(a => a.IotDeviceId == id).Select(a => a.Id);
+            if (await uow.AutomationRules.AnyAsync(r => actuatorIds.Contains(r.ActuatorId), ct))
                 throw new ConflictException("Thiết bị đang được dùng trong luật tự động hóa. Hãy xóa/sửa luật trước khi chuyển khu vực.");
             device.ZoneId = dto.ZoneId;
         }
@@ -76,7 +78,7 @@ public class IotDeviceService(AppDbContext db, IAccessService access) : IIotDevi
         device.IpAddress = dto.IpAddress;
         device.FirmwareVersion = dto.FirmwareVersion;
         if (dto.Status.HasValue) device.Status = dto.Status.Value;
-        await db.SaveChangesAsync(ct);
+        await uow.SaveChangesAsync(ct);
         return device;
     }
 
@@ -85,26 +87,26 @@ public class IotDeviceService(AppDbContext db, IAccessService access) : IIotDevi
         var device = await access.GetDeviceAsync(id, ct);
         var apiKey = SecurityHelper.GenerateToken();
         device.ApiKeyHash = SecurityHelper.Sha256(apiKey);
-        await db.SaveChangesAsync(ct);
+        await uow.SaveChangesAsync(ct);
         return new DeviceCredentialsDto { Device = device, ApiKey = apiKey };
     }
 
     public async Task DeleteAsync(int id, CancellationToken ct = default)
     {
         var device = await access.GetDeviceAsync(id, ct);
-        var actuatorIds = db.Actuators.Where(a => a.IotDeviceId == id).Select(a => a.Id);
+        var actuatorIds = uow.Actuators.Query().Where(a => a.IotDeviceId == id).Select(a => a.Id);
 
-        db.AutomationRules.RemoveRange(await db.AutomationRules.Where(r => actuatorIds.Contains(r.ActuatorId)).ToListAsync(ct));
-        var alerts = await db.Alerts.Where(a => a.IotDeviceId == id).ToListAsync(ct);
+        uow.AutomationRules.RemoveRange(await uow.AutomationRules.Query().Where(r => actuatorIds.Contains(r.ActuatorId)).ToListAsync(ct));
+        var alerts = await uow.Alerts.Query().Where(a => a.IotDeviceId == id).ToListAsync(ct);
         foreach (var a in alerts) a.IotDeviceId = null; // giữ lịch sử cảnh báo
-        db.IotDevices.Remove(device);
-        await db.SaveChangesAsync(ct);
+        uow.IotDevices.Remove(device);
+        await uow.SaveChangesAsync(ct);
     }
 
     public async Task<IotDevice?> AuthenticateAsync(string deviceCode, string apiKey, CancellationToken ct = default)
     {
         var code = deviceCode.Trim().ToUpperInvariant();
-        var device = await db.IotDevices.Include(d => d.Zone).FirstOrDefaultAsync(d => d.DeviceCode == code, ct);
+        var device = await uow.IotDevices.Query().Include(d => d.Zone).FirstOrDefaultAsync(d => d.DeviceCode == code, ct);
         if (device == null || !SecurityHelper.HashEquals(device.ApiKeyHash, apiKey)) return null;
         return device;
     }
