@@ -12,13 +12,16 @@ namespace SmartFarm.Api.Controllers;
 [Produces("application/json")]
 public class ActuatorsController(IActuatorService actuators) : ControllerBase
 {
+    /// <summary>Danh sách thiết bị chấp hành có phân trang (lọc theo khu vực, thiết bị IoT, loại, trạng thái)</summary>
     [HttpGet]
     public async Task<ActionResult<PagedResult<Actuator>>> GetAll([FromQuery] ActuatorQuery query, CancellationToken ct) =>
         Ok(await actuators.GetPagedAsync(query, ct));
 
+    /// <summary>Chi tiết một thiết bị chấp hành theo ID</summary>
     [HttpGet("{id:int}")]
     public async Task<ActionResult<Actuator>> GetById(int id, CancellationToken ct) => Ok(await actuators.GetByIdAsync(id, ct));
 
+    /// <summary>Thêm thiết bị chấp hành mới (gắn vào bộ điều khiển IoT và chân relay/GPIO)</summary>
     [HttpPost]
     public async Task<ActionResult<Actuator>> Create(CreateActuatorDto dto, CancellationToken ct)
     {
@@ -26,6 +29,7 @@ public class ActuatorsController(IActuatorService actuators) : ControllerBase
         return CreatedAtAction(nameof(GetById), new { id = actuator.Id }, actuator);
     }
 
+    /// <summary>Cập nhật thông tin thiết bị chấp hành</summary>
     [HttpPut("{id:int}")]
     public async Task<ActionResult<Actuator>> Update(int id, UpdateActuatorDto dto, CancellationToken ct) =>
         Ok(await actuators.UpdateAsync(id, dto, ct));
@@ -44,6 +48,7 @@ public class ActuatorsController(IActuatorService actuators) : ControllerBase
     public async Task<ActionResult<PagedResult<ActuatorLog>>> Logs(int id, [FromQuery] PagedQuery paging, CancellationToken ct) =>
         Ok(await actuators.GetLogsAsync(id, paging, ct));
 
+    /// <summary>Xóa thiết bị chấp hành</summary>
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id, CancellationToken ct)
     {

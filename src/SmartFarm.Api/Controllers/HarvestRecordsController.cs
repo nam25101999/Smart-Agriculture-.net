@@ -13,10 +13,12 @@ namespace SmartFarm.Api.Controllers;
 [Produces("application/json")]
 public class HarvestRecordsController(IHarvestRecordService harvests) : ControllerBase
 {
+    /// <summary>Danh sách bản ghi thu hoạch có phân trang (lọc theo nông trại, vụ mùa, khoảng thời gian)</summary>
     [HttpGet]
     public async Task<ActionResult<PagedResult<HarvestRecord>>> GetAll([FromQuery] HarvestQuery query, CancellationToken ct) =>
         Ok(await harvests.GetPagedAsync(query, ct));
 
+    /// <summary>Chi tiết một lô thu hoạch theo ID</summary>
     [HttpGet("{id:int}")]
     public async Task<ActionResult<HarvestRecord>> GetById(int id, CancellationToken ct) => Ok(await harvests.GetByIdAsync(id, ct));
 
@@ -35,6 +37,7 @@ public class HarvestRecordsController(IHarvestRecordService harvests) : Controll
         return File(csv, "text/csv; charset=utf-8", $"harvest-{DateTime.UtcNow:yyyyMMddHHmm}.csv");
     }
 
+    /// <summary>Ghi nhận lô thu hoạch mới (tự động cộng sản lượng thực tế cho vụ mùa)</summary>
     [HttpPost]
     public async Task<ActionResult<HarvestRecord>> Create(CreateHarvestRecordDto dto, CancellationToken ct)
     {
@@ -42,10 +45,12 @@ public class HarvestRecordsController(IHarvestRecordService harvests) : Controll
         return CreatedAtAction(nameof(GetById), new { id = record.Id }, record);
     }
 
+    /// <summary>Cập nhật thông tin lô thu hoạch</summary>
     [HttpPut("{id:int}")]
     public async Task<ActionResult<HarvestRecord>> Update(int id, UpdateHarvestRecordDto dto, CancellationToken ct) =>
         Ok(await harvests.UpdateAsync(id, dto, ct));
 
+    /// <summary>Xóa lô thu hoạch</summary>
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id, CancellationToken ct)
     {

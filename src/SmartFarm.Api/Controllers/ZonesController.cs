@@ -12,10 +12,12 @@ namespace SmartFarm.Api.Controllers;
 [Produces("application/json")]
 public class ZonesController(IZoneService zones, IIrrigationScheduleService irrigation) : ControllerBase
 {
+    /// <summary>Danh sách khu vực canh tác có phân trang (lọc theo nông trại, loại khu vực, trạng thái)</summary>
     [HttpGet]
     public async Task<ActionResult<PagedResult<Zone>>> GetAll([FromQuery] ZoneQuery query, CancellationToken ct) =>
         Ok(await zones.GetPagedAsync(query, ct));
 
+    /// <summary>Chi tiết một khu vực canh tác theo ID</summary>
     [HttpGet("{id:int}")]
     public async Task<ActionResult<Zone>> GetById(int id, CancellationToken ct) => Ok(await zones.GetByIdAsync(id, ct));
 
@@ -29,6 +31,7 @@ public class ZonesController(IZoneService zones, IIrrigationScheduleService irri
     public async Task<ActionResult<IrrigationLog>> Irrigate(int id, RunIrrigationDto dto, CancellationToken ct) =>
         Ok(await irrigation.RunZoneAsync(id, dto.DurationMinutes ?? 15, ct));
 
+    /// <summary>Tạo khu vực mới trong nông trại (kiểm tra tổng diện tích không vượt quá diện tích nông trại)</summary>
     [HttpPost]
     public async Task<ActionResult<Zone>> Create(CreateZoneDto dto, CancellationToken ct)
     {
@@ -36,10 +39,12 @@ public class ZonesController(IZoneService zones, IIrrigationScheduleService irri
         return CreatedAtAction(nameof(GetById), new { id = zone.Id }, zone);
     }
 
+    /// <summary>Cập nhật thông tin khu vực canh tác</summary>
     [HttpPut("{id:int}")]
     public async Task<ActionResult<Zone>> Update(int id, UpdateZoneDto dto, CancellationToken ct) =>
         Ok(await zones.UpdateAsync(id, dto, ct));
 
+    /// <summary>Xóa khu vực canh tác</summary>
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id, CancellationToken ct)
     {

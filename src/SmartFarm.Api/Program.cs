@@ -72,7 +72,7 @@ builder.Services.AddSwaggerGen(c =>
         }
     });
     var xml = Path.Combine(AppContext.BaseDirectory, $"{Assembly.GetExecutingAssembly().GetName().Name}.xml");
-    if (File.Exists(xml)) c.IncludeXmlComments(xml);
+    if (File.Exists(xml)) c.IncludeXmlComments(xml, includeControllerXmlComments: true);
 });
 
 // ---------- Xác thực / phân quyền ----------

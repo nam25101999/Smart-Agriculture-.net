@@ -12,6 +12,7 @@ namespace SmartFarm.Api.Controllers;
 [Produces("application/json")]
 public class AlertsController(IAlertService alerts) : ControllerBase
 {
+    /// <summary>Danh sách cảnh báo có phân trang (lọc theo nông trại, khu vực, mức độ, trạng thái xử lý)</summary>
     [HttpGet]
     public async Task<ActionResult<PagedResult<Alert>>> GetAll([FromQuery] AlertQuery query, CancellationToken ct) =>
         Ok(await alerts.GetPagedAsync(query, ct));
@@ -21,6 +22,7 @@ public class AlertsController(IAlertService alerts) : ControllerBase
     public async Task<ActionResult<AlertCountDto>> UnresolvedCount([FromQuery] int? farmId, CancellationToken ct) =>
         Ok(await alerts.CountUnresolvedAsync(farmId, ct));
 
+    /// <summary>Chi tiết một cảnh báo theo ID</summary>
     [HttpGet("{id:int}")]
     public async Task<ActionResult<Alert>> GetById(int id, CancellationToken ct) => Ok(await alerts.GetByIdAsync(id, ct));
 
@@ -32,6 +34,7 @@ public class AlertsController(IAlertService alerts) : ControllerBase
         return CreatedAtAction(nameof(GetById), new { id = alert.Id }, alert);
     }
 
+    /// <summary>Đánh dấu một cảnh báo là đã xử lý</summary>
     [HttpPost("{id:int}/resolve")]
     public async Task<ActionResult<Alert>> Resolve(int id, CancellationToken ct) => Ok(await alerts.ResolveAsync(id, ct));
 
@@ -40,6 +43,7 @@ public class AlertsController(IAlertService alerts) : ControllerBase
     public async Task<IActionResult> ResolveAll([FromQuery] int? zoneId, CancellationToken ct) =>
         Ok(new { resolved = await alerts.ResolveManyAsync(zoneId, ct) });
 
+    /// <summary>Xóa cảnh báo</summary>
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id, CancellationToken ct)
     {

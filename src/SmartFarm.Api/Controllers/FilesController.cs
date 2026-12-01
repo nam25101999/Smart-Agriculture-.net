@@ -23,6 +23,7 @@ public class FilesController(IFileService files) : ControllerBase
         [FromQuery] FileKind? kind, CancellationToken ct) =>
         Ok(await files.ListAsync(ownerType, ownerId, kind, ct));
 
+    /// <summary>Thông tin chi tiết một file theo ID</summary>
     [HttpGet("{id:int}")]
     public async Task<ActionResult<FileDto>> GetById(int id, CancellationToken ct) => Ok(await files.GetAsync(id, ct));
 
@@ -52,6 +53,7 @@ public class FilesController(IFileService files) : ControllerBase
     public async Task<ActionResult<FileDto>> UpdateCaption(int id, UpdateFileCaptionDto dto, CancellationToken ct) =>
         Ok(await files.UpdateCaptionAsync(id, dto.Caption, ct));
 
+    /// <summary>Xóa file khỏi hệ thống và ổ đĩa</summary>
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id, CancellationToken ct)
     {

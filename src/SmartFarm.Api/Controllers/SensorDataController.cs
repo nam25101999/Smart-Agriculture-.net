@@ -12,6 +12,7 @@ namespace SmartFarm.Api.Controllers;
 [Produces("application/json")]
 public class SensorDataController(ISensorDataService sensorData) : ControllerBase
 {
+    /// <summary>Danh sách dữ liệu cảm biến có phân trang (lọc theo nông trại, khu vực, thiết bị, khoảng thời gian)</summary>
     [HttpGet]
     public async Task<ActionResult<PagedResult<SensorData>>> GetAll([FromQuery] SensorDataQuery query, CancellationToken ct) =>
         Ok(await sensorData.GetPagedAsync(query, ct));

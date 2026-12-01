@@ -14,6 +14,7 @@ namespace SmartFarm.Api.Controllers;
 [Authorize(Roles = Roles.AdminOrManager)]
 public class AuditLogsController(IAuditLogService audit) : ControllerBase
 {
+    /// <summary>Danh sách nhật ký thao tác có phân trang (lọc theo người dùng, loại đối tượng, hành động, thời gian)</summary>
     [HttpGet]
     public async Task<ActionResult<PagedResult<AuditLog>>> GetAll([FromQuery] AuditLogQuery query, CancellationToken ct) =>
         Ok(await audit.GetPagedAsync(query, ct));

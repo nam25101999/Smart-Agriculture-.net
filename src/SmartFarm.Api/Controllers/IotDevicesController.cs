@@ -12,10 +12,12 @@ namespace SmartFarm.Api.Controllers;
 [Produces("application/json")]
 public class IotDevicesController(IIotDeviceService devices) : ControllerBase
 {
+    /// <summary>Danh sách thiết bị IoT có phân trang (lọc theo nông trại, khu vực, loại, trạng thái)</summary>
     [HttpGet]
     public async Task<ActionResult<PagedResult<IotDevice>>> GetAll([FromQuery] DeviceQuery query, CancellationToken ct) =>
         Ok(await devices.GetPagedAsync(query, ct));
 
+    /// <summary>Chi tiết một thiết bị IoT theo ID</summary>
     [HttpGet("{id:int}")]
     public async Task<ActionResult<IotDevice>> GetById(int id, CancellationToken ct) => Ok(await devices.GetByIdAsync(id, ct));
 
@@ -27,6 +29,7 @@ public class IotDevicesController(IIotDeviceService devices) : ControllerBase
         return CreatedAtAction(nameof(GetById), new { id = result.Device.Id }, result);
     }
 
+    /// <summary>Cập nhật thông tin thiết bị IoT (tên, khu vực, firmware, chế độ bảo trì)</summary>
     [HttpPut("{id:int}")]
     public async Task<ActionResult<IotDevice>> Update(int id, UpdateIotDeviceDto dto, CancellationToken ct) =>
         Ok(await devices.UpdateAsync(id, dto, ct));
@@ -36,6 +39,7 @@ public class IotDevicesController(IIotDeviceService devices) : ControllerBase
     public async Task<ActionResult<DeviceCredentialsDto>> RegenerateKey(int id, CancellationToken ct) =>
         Ok(await devices.RegenerateKeyAsync(id, ct));
 
+    /// <summary>Xóa thiết bị IoT</summary>
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id, CancellationToken ct)
     {
