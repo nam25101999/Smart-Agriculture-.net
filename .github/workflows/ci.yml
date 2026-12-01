@@ -106,7 +106,11 @@ jobs:
 
       - name: Image name
         id: meta
-        run: echo "image=ghcr.io/${GITHUB_REPOSITORY,,}:${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
+        # Tên image Docker chỉ cho phép chữ thường, số và dấu phân cách đơn
+        # (vd. "Smart-Agriculture-.net" => "smart-agriculture-net")
+        run: |
+          NAME=$(echo "${GITHUB_REPOSITORY,,}" | sed -E 's#[^a-z0-9/]+#-#g; s#-+/#/#g; s#/-+#/#g; s#-+$##')
+          echo "image=ghcr.io/${NAME}:${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
 
       - name: Build image
         run: docker build -t "${{ steps.meta.outputs.image }}" .

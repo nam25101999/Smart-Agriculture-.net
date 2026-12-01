@@ -61,7 +61,7 @@ Migration CSDL tự chạy khi API khởi động và **không tự quay lui**, 
 Mỗi lần gộp code vào `main`, workflow `.github/workflows/ci.yml` sẽ:
 
 1. Build, chạy test, kiểm tra migration, kiểm tra package NuGet có lỗ hổng, kiểm tra script.
-2. Build Docker image, quét lỗ hổng bằng Trivy, đẩy lên `ghcr.io/<owner>/<repo>:<commit>`.
+2. Build Docker image, quét lỗ hổng bằng Trivy, đẩy lên `ghcr.io/<owner>/<repo>:<commit>` (tên repo được chuẩn hóa, vd. `ghcr.io/nam25101999/smart-agriculture-net`).
 3. SSH vào máy chủ chạy `deploy/deploy.sh`: **sao lưu → kéo image mới → khởi động lại → kiểm tra `/health/ready` → tự quay lại bản cũ nếu lỗi**.
 
 Thiết lập một lần:
