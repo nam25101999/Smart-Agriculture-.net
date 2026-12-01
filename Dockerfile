@@ -1,5 +1,5 @@
 # ---- 1. Build giao diện web (React) ----
-FROM node:22-alpine AS web
+FROM node:25-alpine AS web
 WORKDIR /src/frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci
