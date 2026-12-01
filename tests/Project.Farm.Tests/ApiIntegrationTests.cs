@@ -27,6 +27,7 @@ public class ApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("Bootstrap:AdminPassword", AdminPassword);
         builder.UseSetting("RateLimit:AuthPerMinute", "1000");
         builder.UseSetting("JwtSettings:Secret", "integration-test-secret-key-0123456789abcdef");
+        builder.UseSetting("Uploads:RootPath", Path.Combine(Path.GetTempPath(), "smartfarm-it-uploads", _dbName));
 
         builder.ConfigureServices(services =>
         {
@@ -139,5 +140,64 @@ public class ApiIntegrationTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var bytes = await csv.Content.ReadAsByteArrayAsync();
         Assert.Equal(0xEF, bytes[0]); // UTF-8 BOM
         Assert.Contains("IT-ESP32", System.Text.Encoding.UTF8.GetString(bytes));
+    }
+
+    [Fact]
+    public async Task Image_can_be_uploaded_listed_downloaded_and_deleted()
+    {
+        var client = await AdminClientAsync();
+        var farm = await ReadAsync(await client.PostAsJsonAsync("/api/farms", new { name = "Img Farm", location = "Test", areaM2 = 1000 }));
+        var farmId = farm.GetProperty("id").GetInt32();
+
+        byte[] png = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 13, 1, 2, 3, 4];
+        using var form = new MultipartFormDataContent
+        {
+            { new StringContent("Farm"), "ownerType" },
+            { new StringContent(farmId.ToString()), "ownerId" },
+            { new StringContent("Cổng nông trại"), "caption" }
+        };
+        var file = new ByteArrayContent(png);
+        file.Headers.ContentType = new MediaTypeHeaderValue("image/png");
+        form.Add(file, "file", "cong.png");
+
+        var upload = await client.PostAsync("/api/images", form);
+        Assert.Equal(HttpStatusCode.Created, upload.StatusCode);
+        var image = await ReadAsync(upload);
+        var url = image.GetProperty("url").GetString()!;
+        Assert.StartsWith("/uploads/", url);
+        Assert.EndsWith(".png", url);
+        Assert.Equal("Cổng nông trại", image.GetProperty("caption").GetString());
+
+        var list = await ReadAsync(await client.GetAsync($"/api/images?ownerType=Farm&ownerId={farmId}"));
+        Assert.Equal(1, list.GetArrayLength());
+
+        // Ảnh được phục vụ trực tiếp, không cần token (để dùng được trong thẻ <img>)
+        var download = await factory.CreateClient().GetAsync(url);
+        Assert.Equal(HttpStatusCode.OK, download.StatusCode);
+        Assert.Equal("image/png", download.Content.Headers.ContentType?.MediaType);
+        Assert.Equal(png, await download.Content.ReadAsByteArrayAsync());
+
+        var delete = await client.DeleteAsync($"/api/images/{image.GetProperty("id").GetInt32()}");
+        Assert.Equal(HttpStatusCode.NoContent, delete.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await factory.CreateClient().GetAsync(url)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Upload_rejects_files_that_are_not_images()
+    {
+        var client = await AdminClientAsync();
+        var farm = await ReadAsync(await client.PostAsJsonAsync("/api/farms", new { name = "Bad Img Farm", location = "Test", areaM2 = 10 }));
+
+        using var form = new MultipartFormDataContent
+        {
+            { new StringContent("Farm"), "ownerType" },
+            { new StringContent(farm.GetProperty("id").GetInt32().ToString()), "ownerId" }
+        };
+        var file = new ByteArrayContent("<script>alert(1)</script>"u8.ToArray());
+        file.Headers.ContentType = new MediaTypeHeaderValue("image/png"); // giả mạo Content-Type
+        form.Add(file, "file", "evil.png");
+
+        var r = await client.PostAsync("/api/images", form);
+        Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
     }
 }

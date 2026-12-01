@@ -46,3 +46,23 @@ public class TelegramOptions
     public string? BotToken { get; set; }
     public bool Enabled => !string.IsNullOrWhiteSpace(BotToken);
 }
+
+/// <summary>Tải ảnh lên ("Uploads")</summary>
+public class UploadOptions
+{
+    public const string SectionName = "Uploads";
+
+    /// <summary>Thư mục lưu file (tương đối với thư mục chạy ứng dụng hoặc đường dẫn tuyệt đối)</summary>
+    public string RootPath { get; set; } = "uploads";
+
+    /// <summary>Đường dẫn URL công khai để tải ảnh về</summary>
+    public string RequestPath { get; set; } = "/uploads";
+
+    /// <summary>Dung lượng tối đa mỗi ảnh (MB)</summary>
+    public int MaxFileSizeMB { get; set; } = 5;
+
+    /// <summary>Số ảnh tối đa cho mỗi đối tượng</summary>
+    public int MaxImagesPerOwner { get; set; } = 30;
+
+    public long MaxFileSizeBytes => MaxFileSizeMB * 1024L * 1024L;
+}

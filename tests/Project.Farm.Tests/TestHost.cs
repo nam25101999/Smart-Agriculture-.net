@@ -28,6 +28,9 @@ public sealed class TestHost : IDisposable
     private readonly IServiceScope _scope;
 
     public TestUser User { get; } = new();
+
+    /// <summary>Thư mục tạm chứa ảnh tải lên, bị xóa khi kết thúc test</summary>
+    public string UploadRoot { get; } = Path.Combine(Path.GetTempPath(), "smartfarm-test-uploads", Guid.NewGuid().ToString("N"));
     public IServiceProvider Services => _scope.ServiceProvider;
     public AppDbContext Db => Services.GetRequiredService<AppDbContext>();
 
@@ -46,6 +49,7 @@ public sealed class TestHost : IDisposable
         services.AddScoped<IJwtService, JwtService>();
         services.AddSingleton<ICurrentUser>(User);
         services.AddSingleton<IRealtimeNotifier, NullRealtimeNotifier>();
+        services.Configure<UploadOptions>(o => o.RootPath = UploadRoot);
         services.AddSmartFarmServices();
 
         _root = services.BuildServiceProvider();
@@ -109,6 +113,7 @@ public sealed class TestHost : IDisposable
     {
         _scope.Dispose();
         _root.Dispose();
+        if (Directory.Exists(UploadRoot)) Directory.Delete(UploadRoot, recursive: true);
     }
 }
 

@@ -101,6 +101,22 @@ Các mục khác: `Bootstrap` (Admin đầu tiên), `Security` (khóa tài kho�
 
 Production: bắt buộc đặt biến môi trường `JwtSettings__Secret` (≥ 32 byte) và `ConnectionStrings__DefaultConnection`.
 
+## Tải ảnh lên
+
+Gắn ảnh vào nông trại, khu vực, giống cây, vụ mùa, nhật ký canh tác, thu hoạch hoặc ảnh đại diện (`ownerType`: `Farm`, `Zone`, `Crop`, `PlantingSeason`, `FarmActivity`, `HarvestRecord`, `User`).
+
+```
+POST /api/images            (multipart/form-data: ownerType, ownerId, file, caption)
+GET  /api/images?ownerType=Farm&ownerId=1
+PATCH /api/images/{id}      { "caption": "..." }
+DELETE /api/images/{id}
+```
+
+- Chỉ nhận JPEG, PNG, GIF, WEBP (kiểm tra theo nội dung file, không theo đuôi), tối đa 5 MB/ảnh, 30 ảnh/đối tượng – chỉnh ở mục `Uploads` trong `appsettings.json`.
+- Quyền với ảnh giống quyền với đối tượng chứa ảnh (Farmer chỉ thao tác trên nông trại của mình; ảnh giống cây chỉ Admin/Manager được sửa).
+- Phản hồi trả về `url` dạng `/uploads/2026/12/<ngẫu-nhiên>.jpg`, dùng trực tiếp trong thẻ `<img>` mà không cần token. Tên file ngẫu nhiên nên không đoán được, nhưng ai có link đều xem được.
+- File lưu ở thư mục `uploads/` (Docker: volume `uploads-data`). Xóa đối tượng sẽ tự xóa ảnh kèm theo.
+
 ## Cấu trúc
 
 ```

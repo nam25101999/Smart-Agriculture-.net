@@ -42,6 +42,8 @@ services:
       ReverseProxy__TrustAll: "true"     # API chỉ truy cập được qua Caddy trong mạng nội bộ docker
       Logging__Json: "true"
       Swagger__Enabled: "${SWAGGER_ENABLED:-false}"
+    volumes:
+      - uploads-data:/app/uploads
     # Không mở cổng trực tiếp; Caddy chuyển tiếp
 
   caddy:
@@ -60,5 +62,6 @@ services:
 
 volumes:
   mssql-data:
+  uploads-data:
   caddy-data:
   caddy-config:

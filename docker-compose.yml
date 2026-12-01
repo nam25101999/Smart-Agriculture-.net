@@ -25,6 +25,9 @@ services:
       ConnectionStrings__DefaultConnection: "Server=db;Database=ProjectFarmDb;User Id=sa;Password=${DB_PASSWORD:-SmartFarm@Dev2026};TrustServerCertificate=True;"
       JwtSettings__Secret: "${JWT_SECRET:-docker-dev-secret-change-me-at-least-32-bytes}"
       Swagger__Enabled: "true"
+    volumes:
+      - uploads-data:/app/uploads
 
 volumes:
   mssql-data:
+  uploads-data:

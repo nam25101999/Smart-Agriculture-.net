@@ -12,6 +12,8 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Microsoft.Extensions.FileProviders;
+using Microsoft.Extensions.Options;
 using Microsoft.OpenApi.Models;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -29,6 +31,10 @@ builder.Services.Configure<SmartFarmOptions>(config.GetSection(SmartFarmOptions.
 builder.Services.Configure<SecurityOptions>(config.GetSection(SecurityOptions.SectionName));
 builder.Services.Configure<SmtpOptions>(config.GetSection(SmtpOptions.SectionName));
 builder.Services.Configure<TelegramOptions>(config.GetSection(TelegramOptions.SectionName));
+builder.Services.Configure<UploadOptions>(config.GetSection(UploadOptions.SectionName));
+// Thư mục ảnh tương đối được tính theo thư mục gốc của ứng dụng
+builder.Services.PostConfigure<UploadOptions>(o =>
+    o.RootPath = Path.GetFullPath(Path.Combine(builder.Environment.ContentRootPath, o.RootPath)));
 
 // ---------- MVC + JSON ----------
 builder.Services.AddControllers()
@@ -142,6 +148,28 @@ app.Use(async (ctx, next) =>
     h["Referrer-Policy"] = "no-referrer";
     await next();
 });
+
+// ---------- Phục vụ ảnh đã tải lên (tên file ngẫu nhiên, chỉ chứa ảnh đã kiểm tra định dạng) ----------
+var uploads = app.Services.GetRequiredService<IOptions<UploadOptions>>().Value;
+Directory.CreateDirectory(uploads.RootPath);
+app.UseStaticFiles(new StaticFileOptions
+{
+    FileProvider = new PhysicalFileProvider(uploads.RootPath),
+    RequestPath = uploads.RequestPath,
+    ServeUnknownFileTypes = false,
+    OnPrepareResponse = ctx =>
+    {
+        // File không bao giờ bị ghi đè (mỗi lần tải lên một tên mới) => cache lâu
+        ctx.Context.Response.Headers.CacheControl = "public, max-age=31536000, immutable";
+        ctx.Context.Response.Headers["Content-Security-Policy"] = "default-src 'none'";
+    }
+});
+// Ảnh không tồn tại (đã xóa) => 404 thay vì rơi xuống pipeline xác thực (401)
+app.Map(uploads.RequestPath, b => b.Run(ctx =>
+{
+    ctx.Response.StatusCode = StatusCodes.Status404NotFound;
+    return Task.CompletedTask;
+}));
 
 if (app.Environment.IsDevelopment() || config.GetValue("Swagger:Enabled", false))
 {

@@ -10,5 +10,8 @@ WORKDIR /app
 ENV ASPNETCORE_URLS=http://+:8080
 EXPOSE 8080
 COPY --from=build /app/publish .
+# Thư mục lưu ảnh tải lên (gắn volume để không mất khi cập nhật container)
+RUN mkdir -p /app/uploads && chown $APP_UID /app/uploads
+VOLUME /app/uploads
 USER $APP_UID
 ENTRYPOINT ["dotnet", "Project.Farm.net.dll"]

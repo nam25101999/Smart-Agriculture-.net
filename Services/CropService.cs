@@ -15,7 +15,7 @@ public interface ICropService
     Task DeleteAsync(int id, CancellationToken ct = default);
 }
 
-public class CropService(AppDbContext db) : ICropService
+public class CropService(AppDbContext db, IImageService images) : ICropService
 {
     public async Task<List<Crop>> GetAllAsync(string? search, string? category, CancellationToken ct = default)
     {
@@ -54,6 +54,7 @@ public class CropService(AppDbContext db) : ICropService
             throw new ConflictException("Giống cây đang được dùng trong vụ mùa, không thể xóa");
         db.Crops.Remove(crop);
         await db.SaveChangesAsync(ct);
+        await images.PurgeOwnersAsync(ImageOwnerType.Crop, [id], ct);
     }
 
     private static void Map(CreateCropDto dto, Crop crop)

@@ -16,7 +16,8 @@ public interface IFarmService
     Task<FarmSummaryDto> GetSummaryAsync(int id, CancellationToken ct = default);
 }
 
-public class FarmService(AppDbContext db, IAccessService access, ICurrentUser currentUser, IZoneService zoneService)
+public class FarmService(AppDbContext db, IAccessService access, ICurrentUser currentUser, IZoneService zoneService,
+    IImageService images)
     : IFarmService
 {
     public async Task<PagedResult<Farm>> GetPagedAsync(FarmQuery q, CancellationToken ct = default)
@@ -69,8 +70,12 @@ public class FarmService(AppDbContext db, IAccessService access, ICurrentUser cu
         db.Alerts.RemoveRange(await db.Alerts.Where(a => a.Zone!.FarmId == id).ToListAsync(ct));
         db.AutomationRules.RemoveRange(await db.AutomationRules.Where(r => r.Zone!.FarmId == id).ToListAsync(ct));
         db.IrrigationLogs.RemoveRange(await db.IrrigationLogs.Where(l => l.Zone!.FarmId == id).ToListAsync(ct));
+        var zoneIds = await db.Zones.Where(z => z.FarmId == id).Select(z => z.Id).ToListAsync(ct);
         db.Farms.Remove(farm);
         await db.SaveChangesAsync(ct);
+
+        await images.PurgeOwnersAsync(ImageOwnerType.Farm, [id], ct);
+        await images.PurgeOwnersAsync(ImageOwnerType.Zone, zoneIds, ct);
     }
 
     public async Task<FarmSummaryDto> GetSummaryAsync(int id, CancellationToken ct = default)

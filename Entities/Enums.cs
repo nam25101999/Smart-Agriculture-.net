@@ -115,3 +115,15 @@ public static class Roles
 
     public static readonly string[] All = [Admin, Manager, Farmer];
 }
+
+/// <summary>Đối tượng mà ảnh được gắn vào</summary>
+public enum ImageOwnerType
+{
+    Farm = 1,            // Ảnh nông trại
+    Zone = 2,            // Ảnh khu vực canh tác
+    Crop = 3,            // Ảnh minh họa giống cây
+    PlantingSeason = 4,  // Ảnh theo dõi vụ mùa
+    FarmActivity = 5,    // Ảnh minh chứng nhật ký canh tác
+    HarvestRecord = 6,   // Ảnh thu hoạch
+    User = 7             // Ảnh đại diện người dùng
+}
