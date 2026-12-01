@@ -10,12 +10,12 @@
     <UserSecretsId>smartfarm-api</UserSecretsId>
   </PropertyGroup>
 
-  <!-- Dự án test nằm trong thư mục con, không biên dịch chung -->
+  <!-- Dự án test, web (React) và mobile (React Native) nằm trong thư mục con, không biên dịch chung -->
   <ItemGroup>
-    <Compile Remove="tests/**" />
-    <Content Remove="tests/**" />
-    <None Remove="tests/**" />
-    <EmbeddedResource Remove="tests/**" />
+    <Compile Remove="tests/**;frontend/**;mobile/**" />
+    <Content Remove="tests/**;frontend/**;mobile/**" />
+    <None Remove="tests/**;frontend/**;mobile/**" />
+    <EmbeddedResource Remove="tests/**;frontend/**;mobile/**" />
   </ItemGroup>
 
   <ItemGroup>
@@ -26,6 +26,7 @@
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" Version="10.0.15" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.15" />
     <PackageReference Include="QRCoder" Version="1.9.0" />
     <PackageReference Include="QuestPDF" Version="2026.9.2" />

@@ -6,3 +6,5 @@ TestResults/
 .env
 backups/
 uploads/
+# Bản build giao diện web (npm run build trong frontend/)
+wwwroot/

@@ -45,6 +45,21 @@ API: http://localhost:8080/swagger
 dotnet test Projectdotnet.slnx
 ```
 
+## Giao diện web (React)
+
+Mã nguồn ở [frontend/](frontend/) (React + TypeScript + Vite). Gồm: tổng quan, nông trại (dự báo thời tiết), khu vực (biểu đồ cảm biến, bật/tắt bơm realtime, tưới ngay, lịch tưới), cảnh báo, thu hoạch & mã QR, báo cáo Excel/PDF, nhật ký thao tác, ảnh & tài liệu. Dùng tốt trên điện thoại.
+
+**Chạy thử nhanh không cần SQL Server** (chế độ demo, dữ liệu mất khi tắt):
+```bash
+cd frontend && npm install && npm run build && cd ..
+Database__Provider=InMemory SmartFarm__SeedDemoData=true dotnet run
+```
+Mở http://localhost:5153 và đăng nhập bằng tài khoản mẫu bên dưới. Trên Windows PowerShell, đặt biến bằng `$env:Database__Provider="InMemory"; $env:SmartFarm__SeedDemoData="true"` trước `dotnet run`.
+
+**Phát triển giao diện** (tự tải lại khi sửa code): chạy API (`dotnet run`) rồi `cd frontend && npm run dev`, mở http://localhost:5173.
+
+Khi build (`npm run build` hoặc Docker), giao diện được đặt vào `wwwroot/` và API phục vụ luôn: chỉ cần một máy chủ, một tên miền.
+
 ## Tài khoản & thiết bị mẫu (chỉ Development)
 
 | Email | Mật khẩu | Vai trò |

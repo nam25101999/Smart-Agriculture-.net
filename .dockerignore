@@ -7,3 +7,7 @@ firmware/
 backups/
 .env
 *.user
+wwwroot/
+uploads/
+frontend/node_modules/
+mobile/

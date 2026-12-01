@@ -83,9 +83,15 @@ builder.Services.AddJwtAuthentication(config);
 builder.Services.AddScoped<ICurrentUser, CurrentUser>();
 
 // ---------- CSDL ----------
+// Database:Provider = "InMemory": chế độ demo không cần SQL Server (dữ liệu mất khi tắt ứng dụng, KHÔNG dùng cho production)
+var useInMemoryDb = string.Equals(config["Database:Provider"], "InMemory", StringComparison.OrdinalIgnoreCase);
+if (useInMemoryDb && builder.Environment.IsProduction())
+    throw new InvalidOperationException("Database:Provider=InMemory chỉ dùng để demo, không được bật ở Production");
 builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseSqlServer(config.GetConnectionString("DefaultConnection"),
-        sql => sql.EnableRetryOnFailure(3)));
+{
+    if (useInMemoryDb) options.UseInMemoryDatabase("SmartFarmDemo");
+    else options.UseSqlServer(config.GetConnectionString("DefaultConnection"), sql => sql.EnableRetryOnFailure(3));
+});
 
 // ---------- Nghiệp vụ ----------
 builder.Services.AddSmartFarmServices();
@@ -181,6 +187,23 @@ app.Map(uploads.RequestPath, b => b.Run(ctx =>
     return Task.CompletedTask;
 }));
 
+// ---------- Giao diện web (React build vào wwwroot, xem frontend/) ----------
+var hasWebUi = app.Environment.WebRootPath is { } webRoot && File.Exists(Path.Combine(webRoot, "index.html"));
+if (hasWebUi)
+{
+    app.UseDefaultFiles(); // "/" => index.html
+    app.UseStaticFiles(new StaticFileOptions
+    {
+        OnPrepareResponse = ctx =>
+        {
+            // File trong /assets có mã băm trong tên => cache lâu; index.html luôn lấy bản mới
+            ctx.Context.Response.Headers.CacheControl = ctx.Context.Request.Path.StartsWithSegments("/assets")
+                ? "public, max-age=31536000, immutable"
+                : "no-cache";
+        }
+    });
+}
+
 if (app.Environment.IsDevelopment() || config.GetValue("Swagger:Enabled", false))
 {
     app.UseSwagger();
@@ -200,6 +223,13 @@ app.UseAuthorization();
 
 app.MapControllers();
 app.MapHub<FarmHub>("/hubs/farm");
+
+// Mọi đường dẫn còn lại (trừ API, SignalR, health, swagger, file tải lên, trang truy xuất) trả về ứng dụng React
+if (hasWebUi)
+{
+    app.MapFallbackToFile("{*path:nonfile:regex(^(?!(api|hubs|health|swagger|uploads|trace)(/|$)).*$)}", "index.html")
+        .AllowAnonymous();
+}
 
 // /health/live: tiến trình còn chạy; /health/ready (và /health): đã kết nối được CSDL
 app.MapHealthChecks("/health/live", new() { Predicate = _ => false }).WithMetadata(new AllowAnonymousAttribute());

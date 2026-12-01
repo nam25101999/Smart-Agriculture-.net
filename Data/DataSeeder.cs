@@ -55,8 +55,8 @@ public static class DataSeeder
         // ===================== FARMS & ZONES =====================
         var farms = new List<Farm>
         {
-            new() { Name = "Nông trại Xanh Bình", Location = "Đà Lạt, Lâm Đồng", AreaM2 = 5000, UserId = users[2].Id },
-            new() { Name = "Nông trại Minh Khoa", Location = "Bảo Lộc, Lâm Đồng", AreaM2 = 8000, UserId = users[3].Id }
+            new() { Name = "Nông trại Xanh Bình", Location = "Đà Lạt, Lâm Đồng", AreaM2 = 5000, Latitude = 11.9404m, Longitude = 108.4583m, UserId = users[2].Id },
+            new() { Name = "Nông trại Minh Khoa", Location = "Bảo Lộc, Lâm Đồng", AreaM2 = 8000, Latitude = 11.5480m, Longitude = 107.8077m, UserId = users[3].Id }
         };
         context.Farms.AddRange(farms);
         await context.SaveChangesAsync();
