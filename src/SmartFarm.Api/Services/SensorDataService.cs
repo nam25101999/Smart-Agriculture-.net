@@ -9,6 +9,9 @@ namespace SmartFarm.Api.Services;
 public interface ISensorDataService
 {
     Task<PagedResult<SensorData>> GetPagedAsync(SensorDataQuery query, CancellationToken ct = default, int maxPageSize = 500);
+
+    /// <summary>Phân trang theo con trỏ (mới nhất trước), dùng cho cuộn vô hạn / đồng bộ dữ liệu lớn</summary>
+    Task<CursorPage<SensorData>> GetPageByCursorAsync(SensorDataCursorQuery query, CancellationToken ct = default);
     Task<SensorData?> GetLatestAsync(int? zoneId, int? deviceId, CancellationToken ct = default);
     Task<List<SensorAggregateDto>> GetStatisticsAsync(SensorStatsQuery query, CancellationToken ct = default);
 
@@ -33,7 +36,35 @@ public class SensorDataService(AppDbContext db, IAccessService access, ISensorPr
             var farmZones = db.Zones.Where(z => z.FarmId == q.FarmId).Select(z => z.Id);
             query = query.Where(s => farmZones.Contains(s.ZoneId!.Value));
         }
-        return await query.OrderByDescending(s => s.RecordedAt).ToPagedAsync(q, ct, maxPageSize);
+        return await query.OrderByDescending(s => s.RecordedAt).ThenByDescending(s => s.Id).ToPagedAsync(q, ct, maxPageSize);
+    }
+
+    public async Task<CursorPage<SensorData>> GetPageByCursorAsync(SensorDataCursorQuery q, CancellationToken ct = default)
+    {
+        var query = Filter(Scoped().AsNoTracking(), q.ZoneId, q.DeviceId, q.From, q.To);
+        if (q.FarmId.HasValue)
+        {
+            var farmZones = db.Zones.Where(z => z.FarmId == q.FarmId).Select(z => z.Id);
+            query = query.Where(s => farmZones.Contains(s.ZoneId!.Value));
+        }
+        if (!string.IsNullOrEmpty(q.Cursor))
+        {
+            // Keyset: chỉ lấy các dòng "sau" con trỏ theo thứ tự (RecordedAt giảm dần, Id giảm dần) – dùng được index
+            var (time, id) = Cursor.Decode(q.Cursor);
+            query = query.Where(s => s.RecordedAt < time || (s.RecordedAt == time && s.Id < id));
+        }
+
+        var limit = Math.Clamp(q.Limit, 1, 1000);
+        var rows = await query.OrderByDescending(s => s.RecordedAt).ThenByDescending(s => s.Id)
+            .Take(limit + 1) // lấy dư 1 dòng để biết còn trang sau hay không
+            .ToListAsync(ct);
+        var hasMore = rows.Count > limit;
+        if (hasMore) rows.RemoveAt(rows.Count - 1);
+        return new CursorPage<SensorData>
+        {
+            Items = rows,
+            NextCursor = hasMore ? Cursor.Encode(rows[^1].RecordedAt, rows[^1].Id) : null
+        };
     }
 
     public async Task<SensorData?> GetLatestAsync(int? zoneId, int? deviceId, CancellationToken ct = default) =>

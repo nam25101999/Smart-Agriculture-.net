@@ -133,6 +133,25 @@ public class SensorDataQuery : PagedQuery
     public DateTime? To { get; set; }
 }
 
+/// <summary>
+/// Phân trang theo con trỏ cho dữ liệu cảm biến (bảng lớn): không đếm tổng, tốc độ như nhau ở mọi trang.
+/// Lần đầu bỏ trống cursor; các lần sau gửi lại nextCursor của kết quả trước.
+/// </summary>
+public class SensorDataCursorQuery
+{
+    public int? FarmId { get; set; }
+    public int? ZoneId { get; set; }
+    public int? DeviceId { get; set; }
+    public DateTime? From { get; set; }
+    public DateTime? To { get; set; }
+
+    [MaxLength(100)]
+    public string? Cursor { get; set; }
+
+    [Range(1, 1000, ErrorMessage = "limit phải từ 1 đến 1000")]
+    public int Limit { get; set; } = 200;
+}
+
 public enum AggregateInterval
 {
     Hour = 1,

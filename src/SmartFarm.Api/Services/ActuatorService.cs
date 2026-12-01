@@ -91,7 +91,7 @@ public class ActuatorService(
     {
         await access.GetActuatorAsync(id, ct);
         return await db.ActuatorLogs.AsNoTracking().Where(l => l.ActuatorId == id)
-            .OrderByDescending(l => l.CreatedAt).ToPagedAsync(paging, ct);
+            .OrderByDescending(l => l.CreatedAt).ThenByDescending(l => l.Id).ToPagedAsync(paging, ct);
     }
 
     public async Task DeleteAsync(int id, CancellationToken ct = default)

@@ -120,6 +120,23 @@ Các mục khác: `Bootstrap` (Admin đầu tiên), `Security` (khóa tài kho�
 
 Production: bắt buộc đặt biến môi trường `JwtSettings__Secret` (≥ 32 byte) và `ConnectionStrings__DefaultConnection`.
 
+## Phân trang
+
+Mọi danh sách dùng `?page=1&pageSize=20` (tối đa 500, `page` ≤ 100000; ngoài khoảng trả `400`). Kết quả:
+
+```json
+{ "items": [...], "page": 1, "pageSize": 20, "totalCount": 135, "totalPages": 7, "hasPreviousPage": false, "hasNextPage": true }
+```
+
+Thứ tự luôn có khóa phụ `Id`, nên các bản ghi trùng thời điểm không bị lặp hay sót khi chuyển trang.
+
+Dữ liệu cảm biến (bảng lớn nhất) có thêm **phân trang theo con trỏ** – nhanh như nhau ở mọi trang, không đếm tổng:
+
+```
+GET /api/sensor-data/feed?zoneId=1&limit=200          → { "items": [...], "nextCursor": "NjM5...", "hasMore": true }
+GET /api/sensor-data/feed?zoneId=1&limit=200&cursor=NjM5...
+```
+
 ## Tưới thông minh theo thời tiết
 
 1. Khai báo tọa độ nông trại: `latitude`, `longitude` khi tạo / sửa nông trại (ví dụ Đà Lạt: `11.9404`, `108.4583`).

@@ -293,4 +293,18 @@ public class ApiIntegrationTests(ApiFactory factory) : IClassFixture<ApiFactory>
         farmer.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", login.GetProperty("token").GetString());
         Assert.Equal(HttpStatusCode.Forbidden, (await farmer.GetAsync("/api/audit-logs")).StatusCode);
     }
+
+    [Fact]
+    public async Task Out_of_range_paging_is_rejected_with_400_instead_of_crashing()
+    {
+        var client = await AdminClientAsync();
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync("/api/farms?page=2147483647&pageSize=500")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync("/api/farms?pageSize=0")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync("/api/sensor-data/feed?cursor=xyz")).StatusCode);
+
+        var page = await ReadAsync(await client.GetAsync("/api/farms?page=1&pageSize=1"));
+        Assert.True(page.TryGetProperty("hasNextPage", out _));
+        var feed = await client.GetAsync("/api/sensor-data/feed?limit=5");
+        Assert.Equal(HttpStatusCode.OK, feed.StatusCode);
+    }
 }

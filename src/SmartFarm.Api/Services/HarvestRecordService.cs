@@ -30,7 +30,7 @@ public class HarvestRecordService(AppDbContext db, IAccessService access, IFileS
         if (q.FarmId.HasValue) query = query.Where(h => h.PlantingSeason!.Zone!.FarmId == q.FarmId);
         if (q.From.HasValue) query = query.Where(h => h.HarvestDate >= q.From);
         if (q.To.HasValue) query = query.Where(h => h.HarvestDate <= q.To);
-        return await query.OrderByDescending(h => h.HarvestDate).ToPagedAsync(q, ct, maxPageSize);
+        return await query.OrderByDescending(h => h.HarvestDate).ThenByDescending(h => h.Id).ToPagedAsync(q, ct, maxPageSize);
     }
 
     public async Task<HarvestRecord> GetByIdAsync(int id, CancellationToken ct = default) =>

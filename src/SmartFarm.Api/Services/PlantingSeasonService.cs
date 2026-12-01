@@ -38,7 +38,7 @@ public class PlantingSeasonService(AppDbContext db, IAccessService access, IFile
         if (q.ZoneId.HasValue) query = query.Where(s => s.ZoneId == q.ZoneId);
         if (q.CropId.HasValue) query = query.Where(s => s.CropId == q.CropId);
         if (q.Status.HasValue) query = query.Where(s => s.Status == q.Status);
-        return await query.OrderByDescending(s => s.StartDate).ToPagedAsync(q, ct);
+        return await query.OrderByDescending(s => s.StartDate).ThenByDescending(s => s.Id).ToPagedAsync(q, ct);
     }
 
     public Task<PlantingSeason> GetByIdAsync(int id, CancellationToken ct = default) => access.GetSeasonAsync(id, ct);

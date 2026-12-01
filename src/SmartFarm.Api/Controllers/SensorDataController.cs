@@ -16,6 +16,14 @@ public class SensorDataController(ISensorDataService sensorData) : ControllerBas
     public async Task<ActionResult<PagedResult<SensorData>>> GetAll([FromQuery] SensorDataQuery query, CancellationToken ct) =>
         Ok(await sensorData.GetPagedAsync(query, ct));
 
+    /// <summary>
+    /// Dữ liệu cảm biến phân trang theo con trỏ (khuyên dùng cho app / cuộn vô hạn): ?zoneId=1&amp;limit=200,
+    /// sau đó gửi thêm &amp;cursor=&lt;nextCursor&gt; để lấy trang tiếp theo. Nhanh như nhau ở mọi trang, không đếm tổng.
+    /// </summary>
+    [HttpGet("feed")]
+    public async Task<ActionResult<CursorPage<SensorData>>> Feed([FromQuery] SensorDataCursorQuery query, CancellationToken ct) =>
+        Ok(await sensorData.GetPageByCursorAsync(query, ct));
+
     /// <summary>Số đo mới nhất theo khu vực hoặc thiết bị</summary>
     [HttpGet("latest")]
     public async Task<ActionResult<SensorData>> Latest([FromQuery] int? zoneId, [FromQuery] int? deviceId, CancellationToken ct)

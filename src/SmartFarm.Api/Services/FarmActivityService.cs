@@ -30,7 +30,7 @@ public class FarmActivityService(AppDbContext db, IAccessService access, IFileSe
         if (q.ActivityType.HasValue) query = query.Where(a => a.ActivityType == q.ActivityType);
         if (q.From.HasValue) query = query.Where(a => a.PerformedAt >= q.From);
         if (q.To.HasValue) query = query.Where(a => a.PerformedAt <= q.To);
-        return await query.OrderByDescending(a => a.PerformedAt).ToPagedAsync(q, ct);
+        return await query.OrderByDescending(a => a.PerformedAt).ThenByDescending(a => a.Id).ToPagedAsync(q, ct);
     }
 
     public async Task<FarmActivity> GetByIdAsync(int id, CancellationToken ct = default) =>

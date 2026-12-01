@@ -40,7 +40,7 @@ public class AlertService(
         if (q.IsResolved.HasValue) query = query.Where(a => a.IsResolved == q.IsResolved);
         if (q.From.HasValue) query = query.Where(a => a.CreatedAt >= q.From);
         if (q.To.HasValue) query = query.Where(a => a.CreatedAt <= q.To);
-        return await query.OrderByDescending(a => a.CreatedAt).ToPagedAsync(q, ct);
+        return await query.OrderByDescending(a => a.CreatedAt).ThenByDescending(a => a.Id).ToPagedAsync(q, ct);
     }
 
     public async Task<Alert> GetByIdAsync(int id, CancellationToken ct = default) =>

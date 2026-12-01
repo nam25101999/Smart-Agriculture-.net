@@ -33,7 +33,7 @@ public class IrrigationScheduleService(
         var query = db.IrrigationSchedules.AsNoTracking().Where(s => zoneIds.Contains(s.ZoneId));
         if (q.ZoneId.HasValue) query = query.Where(s => s.ZoneId == q.ZoneId);
         if (q.IsEnabled.HasValue) query = query.Where(s => s.IsEnabled == q.IsEnabled);
-        return await query.OrderBy(s => s.ZoneId).ThenBy(s => s.StartTime).ToPagedAsync(q, ct);
+        return await query.OrderBy(s => s.ZoneId).ThenBy(s => s.StartTime).ThenBy(s => s.Id).ToPagedAsync(q, ct);
     }
 
     public async Task<IrrigationSchedule> GetByIdAsync(int id, CancellationToken ct = default)
@@ -103,7 +103,7 @@ public class IrrigationScheduleService(
         if (q.ScheduleId.HasValue) query = query.Where(l => l.IrrigationScheduleId == q.ScheduleId);
         if (q.From.HasValue) query = query.Where(l => l.StartedAt >= q.From);
         if (q.To.HasValue) query = query.Where(l => l.StartedAt <= q.To);
-        return await query.OrderByDescending(l => l.StartedAt).ToPagedAsync(q, ct);
+        return await query.OrderByDescending(l => l.StartedAt).ThenByDescending(l => l.Id).ToPagedAsync(q, ct);
     }
 
     private static void Map(CreateIrrigationScheduleDto dto, IrrigationSchedule s)

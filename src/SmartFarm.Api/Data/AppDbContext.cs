@@ -190,6 +190,7 @@ public class AppDbContext : DbContext
             e.HasIndex(s => new { s.DeviceCode, s.RecordedAt });
             e.HasIndex(s => new { s.ZoneId, s.RecordedAt });
             e.HasIndex(s => new { s.IotDeviceId, s.RecordedAt });
+            e.HasIndex(s => new { s.RecordedAt, s.Id }); // phân trang theo con trỏ + dọn dữ liệu cũ
             e.HasOne(s => s.IotDevice).WithMany(d => d.SensorDataList)
                 .HasForeignKey(s => s.IotDeviceId).OnDelete(DeleteBehavior.SetNull);
         });
