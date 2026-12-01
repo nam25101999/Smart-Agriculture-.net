@@ -1,0 +1,41 @@
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { getBaseUrl, getSession, login as apiLogin, logout as apiLogout, onSessionChange, restore, type Session } from '../api/client';
+import type { User } from '../api/types';
+
+interface AuthState {
+  ready: boolean;
+  user: User | null;
+  server: string;
+  canManage: boolean;
+  login: (server: string, email: string, password: string) => Promise<User>;
+  logout: () => Promise<void>;
+}
+
+const AuthContext = createContext<AuthState | null>(null);
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [ready, setReady] = useState(false);
+  const [session, setSession] = useState<Session | null>(getSession());
+
+  useEffect(() => {
+    restore().then(({ session: s }) => { setSession(s); setReady(true); });
+    return onSessionChange(setSession);
+  }, []);
+
+  const user = session?.user ?? null;
+  return (
+    <AuthContext.Provider value={{
+      ready, user, server: getBaseUrl(),
+      canManage: user?.role === 'Admin' || user?.role === 'Manager',
+      login: apiLogin, logout: apiLogout,
+    }}>
+      {children}
+    </AuthContext.Provider>
+  );
+}
+
+export function useAuth() {
+  const ctx = useContext(AuthContext);
+  if (!ctx) throw new Error('useAuth phải nằm trong AuthProvider');
+  return ctx;
+}

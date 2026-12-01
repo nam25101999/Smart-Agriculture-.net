@@ -60,6 +60,10 @@ Mở http://localhost:5153 và đăng nhập bằng tài khoản mẫu bên dư�
 
 Khi build (`npm run build` hoặc Docker), giao diện được đặt vào `wwwroot/` và API phục vụ luôn: chỉ cần một máy chủ, một tên miền.
 
+## App mobile (React Native)
+
+Mã nguồn ở [mobile/](mobile/) (Expo). Theo dõi cảm biến, bật/tắt bơm, tưới ngay, xử lý cảnh báo, chụp ảnh khu vực. Chạy thử bằng app **Expo Go** trên điện thoại – xem [mobile/README.md](mobile/README.md).
+
 ## Tài khoản & thiết bị mẫu (chỉ Development)
 
 | Email | Mật khẩu | Vai trò |
