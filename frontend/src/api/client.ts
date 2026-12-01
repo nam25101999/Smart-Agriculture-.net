@@ -112,7 +112,11 @@ export const api = {
     return res.status === 204 || res.headers.get('content-length') === '0' ? (undefined as T) : res.json();
   },
   async put<T>(path: string, body: unknown): Promise<T> {
-    return (await send(path, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json();
+    const res = await send(path, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    return res.status === 204 ? (undefined as T) : res.json();
+  },
+  async patch<T>(path: string, body: unknown): Promise<T> {
+    return (await send(path, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json();
   },
   async del(path: string): Promise<void> {
     await send(path, { method: 'DELETE' });
@@ -162,4 +166,10 @@ export function saveBlob(blob: Blob, fileName: string) {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/** Gọi API công khai (không gửi token), dùng cho quên / đặt lại mật khẩu */
+export async function publicPost(path: string, body: unknown): Promise<void> {
+  const res = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (!res.ok) throw await toError(res);
 }

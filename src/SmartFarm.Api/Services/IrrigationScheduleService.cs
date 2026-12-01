@@ -4,6 +4,8 @@ using SmartFarm.Api.DTOs;
 using SmartFarm.Api.Entities;
 using Microsoft.EntityFrameworkCore;
 
+using SmartFarm.Api.Repositories;
+
 namespace SmartFarm.Api.Services;
 
 public interface IIrrigationScheduleService
@@ -20,7 +22,7 @@ public interface IIrrigationScheduleService
 }
 
 public class IrrigationScheduleService(
-    AppDbContext db,
+    IUnitOfWork uow,
     IAccessService access,
     IIrrigationEngine engine,
     ICurrentUser currentUser) : IIrrigationScheduleService
@@ -30,7 +32,7 @@ public class IrrigationScheduleService(
     public async Task<PagedResult<IrrigationSchedule>> GetPagedAsync(IrrigationScheduleQuery q, CancellationToken ct = default)
     {
         var zoneIds = ZoneIds();
-        var query = db.IrrigationSchedules.AsNoTracking().Where(s => zoneIds.Contains(s.ZoneId));
+        var query = uow.IrrigationSchedules.QueryNoTracking().Where(s => zoneIds.Contains(s.ZoneId));
         if (q.ZoneId.HasValue) query = query.Where(s => s.ZoneId == q.ZoneId);
         if (q.IsEnabled.HasValue) query = query.Where(s => s.IsEnabled == q.IsEnabled);
         return await query.OrderBy(s => s.ZoneId).ThenBy(s => s.StartTime).ThenBy(s => s.Id).ToPagedAsync(q, ct);
@@ -39,7 +41,7 @@ public class IrrigationScheduleService(
     public async Task<IrrigationSchedule> GetByIdAsync(int id, CancellationToken ct = default)
     {
         var zoneIds = ZoneIds();
-        return await db.IrrigationSchedules.FirstOrDefaultAsync(s => s.Id == id && zoneIds.Contains(s.ZoneId), ct)
+        return await uow.IrrigationSchedules.Query().FirstOrDefaultAsync(s => s.Id == id && zoneIds.Contains(s.ZoneId), ct)
                ?? throw new NotFoundException($"Không tìm thấy lịch tưới #{id}");
     }
 
@@ -48,8 +50,8 @@ public class IrrigationScheduleService(
         await access.GetZoneAsync(dto.ZoneId, ct);
         var schedule = new IrrigationSchedule { IsEnabled = true, CreatedAt = DateTime.UtcNow };
         Map(dto, schedule);
-        db.IrrigationSchedules.Add(schedule);
-        await db.SaveChangesAsync(ct);
+        uow.IrrigationSchedules.Add(schedule);
+        await uow.SaveChangesAsync(ct);
         return schedule;
     }
 
@@ -59,7 +61,7 @@ public class IrrigationScheduleService(
         if (dto.ZoneId != schedule.ZoneId) await access.GetZoneAsync(dto.ZoneId, ct);
         Map(dto, schedule);
         schedule.IsEnabled = dto.IsEnabled;
-        await db.SaveChangesAsync(ct);
+        await uow.SaveChangesAsync(ct);
         return schedule;
     }
 
@@ -67,17 +69,17 @@ public class IrrigationScheduleService(
     {
         var schedule = await GetByIdAsync(id, ct);
         schedule.IsEnabled = enabled;
-        await db.SaveChangesAsync(ct);
+        await uow.SaveChangesAsync(ct);
         return schedule;
     }
 
     public async Task DeleteAsync(int id, CancellationToken ct = default)
     {
         var schedule = await GetByIdAsync(id, ct);
-        var logs = await db.IrrigationLogs.Where(l => l.IrrigationScheduleId == id).ToListAsync(ct);
+        var logs = await uow.IrrigationLogs.Query().Where(l => l.IrrigationScheduleId == id).ToListAsync(ct);
         foreach (var l in logs) l.IrrigationScheduleId = null; // giữ lịch sử tưới
-        db.IrrigationSchedules.Remove(schedule);
-        await db.SaveChangesAsync(ct);
+        uow.IrrigationSchedules.Remove(schedule);
+        await uow.SaveChangesAsync(ct);
     }
 
     public async Task<IrrigationLog> RunNowAsync(int id, RunIrrigationDto dto, CancellationToken ct = default)
@@ -98,7 +100,7 @@ public class IrrigationScheduleService(
     public async Task<PagedResult<IrrigationLog>> GetLogsAsync(IrrigationLogQuery q, CancellationToken ct = default)
     {
         var zoneIds = ZoneIds();
-        var query = db.IrrigationLogs.AsNoTracking().Where(l => zoneIds.Contains(l.ZoneId));
+        var query = uow.IrrigationLogs.QueryNoTracking().Where(l => zoneIds.Contains(l.ZoneId));
         if (q.ZoneId.HasValue) query = query.Where(l => l.ZoneId == q.ZoneId);
         if (q.ScheduleId.HasValue) query = query.Where(l => l.IrrigationScheduleId == q.ScheduleId);
         if (q.From.HasValue) query = query.Where(l => l.StartedAt >= q.From);

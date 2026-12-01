@@ -5,6 +5,8 @@ using SmartFarm.Api.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
+using SmartFarm.Api.Repositories;
+
 namespace SmartFarm.Api.Services;
 
 public interface IDashboardService
@@ -14,7 +16,7 @@ public interface IDashboardService
 }
 
 public class DashboardService(
-    AppDbContext db,
+    IUnitOfWork uow,
     IAccessService access,
     IAlertService alertService,
     IOptions<SmartFarmOptions> options) : IDashboardService
@@ -26,10 +28,10 @@ public class DashboardService(
         var farms = access.Farms();
         if (farmId.HasValue) farms = farms.Where(f => f.Id == farmId);
         var farmIds = farms.Select(f => f.Id);
-        var zones = db.Zones.Where(z => farmIds.Contains(z.FarmId));
+        var zones = uow.Zones.Query().Where(z => farmIds.Contains(z.FarmId));
         var zoneIds = zones.Select(z => z.Id);
-        var devices = db.IotDevices.Where(d => zoneIds.Contains(d.ZoneId));
-        var seasons = db.PlantingSeasons.Where(s => zoneIds.Contains(s.ZoneId));
+        var devices = uow.IotDevices.Query().Where(d => zoneIds.Contains(d.ZoneId));
+        var seasons = uow.PlantingSeasons.Query().Where(s => zoneIds.Contains(s.ZoneId));
         var seasonIds = seasons.Select(s => s.Id);
 
         var now = DateTime.UtcNow;
@@ -40,8 +42,8 @@ public class DashboardService(
         var localToday = TimeZoneInfo.ConvertTimeFromUtc(now, tz).Date;
         var todayStartUtc = TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(localToday, DateTimeKind.Unspecified), tz);
 
-        var harvestMonth = db.HarvestRecords.Where(h => seasonIds.Contains(h.PlantingSeasonId) && h.HarvestDate >= monthStart);
-        var irrigationToday = db.IrrigationLogs.Where(l => zoneIds.Contains(l.ZoneId) && l.StartedAt >= todayStartUtc && l.ActuatorCount > 0);
+        var harvestMonth = uow.HarvestRecords.Query().Where(h => seasonIds.Contains(h.PlantingSeasonId) && h.HarvestDate >= monthStart);
+        var irrigationToday = uow.IrrigationLogs.Query().Where(l => zoneIds.Contains(l.ZoneId) && l.StartedAt >= todayStartUtc && l.ActuatorCount > 0);
 
         var activeSeasons = await seasons.AsNoTracking()
             .Include(s => s.Crop).Include(s => s.Zone)
@@ -57,17 +59,17 @@ public class DashboardService(
             DeviceCount = await devices.CountAsync(ct),
             OnlineDevices = await devices.CountAsync(d => d.Status == DeviceStatus.Online, ct),
             OfflineDevices = await devices.CountAsync(d => d.Status == DeviceStatus.Offline || d.Status == DeviceStatus.Error, ct),
-            ActiveActuators = await db.Actuators.CountAsync(a => a.IsActive && zoneIds.Contains(a.IotDevice!.ZoneId), ct),
+            ActiveActuators = await uow.Actuators.CountAsync(a => a.IsActive && zoneIds.Contains(a.IotDevice!.ZoneId), ct),
             ActiveSeasons = activeSeasons.Count,
             UnresolvedAlerts = await alertService.CountUnresolvedAsync(farmId, ct),
             HarvestKgThisMonth = await harvestMonth.SumAsync(h => (decimal?)h.QuantityKg, ct) ?? 0,
             RevenueThisMonth = await harvestMonth.SumAsync(h => (decimal?)(h.QuantityKg * (h.UnitPrice ?? 0)), ct) ?? 0,
-            CostThisMonth = await db.FarmActivities
+            CostThisMonth = await uow.FarmActivities.Query()
                 .Where(a => seasonIds.Contains(a.PlantingSeasonId) && a.PerformedAt >= monthStart)
                 .SumAsync(a => (decimal?)a.Cost, ct) ?? 0,
             IrrigationRunsToday = await irrigationToday.CountAsync(ct),
             WaterUsedLitersToday = await irrigationToday.SumAsync(l => l.WaterVolumeLiters, ct) ?? 0,
-            RecentAlerts = await db.Alerts.AsNoTracking()
+            RecentAlerts = await uow.Alerts.QueryNoTracking()
                 .Where(a => zoneIds.Contains(a.ZoneId) && !a.IsResolved)
                 .OrderByDescending(a => a.Severity).ThenByDescending(a => a.CreatedAt)
                 .Take(10).ToListAsync(ct),
@@ -81,7 +83,7 @@ public class DashboardService(
         if (q.FarmId.HasValue) seasons = seasons.Where(s => s.Zone!.FarmId == q.FarmId);
         var seasonIds = seasons.Select(s => s.Id);
 
-        var query = db.HarvestRecords.Where(h => seasonIds.Contains(h.PlantingSeasonId));
+        var query = uow.HarvestRecords.Query().Where(h => seasonIds.Contains(h.PlantingSeasonId));
         if (q.From.HasValue) query = query.Where(h => h.HarvestDate >= q.From);
         if (q.To.HasValue) query = query.Where(h => h.HarvestDate <= q.To);
 

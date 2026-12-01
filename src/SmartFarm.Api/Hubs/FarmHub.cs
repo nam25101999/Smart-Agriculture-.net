@@ -5,6 +5,8 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 
+using SmartFarm.Api.Repositories;
+
 namespace SmartFarm.Api.Hubs;
 
 /// <summary>
@@ -12,7 +14,7 @@ namespace SmartFarm.Api.Hubs;
 /// Sự kiện: sensorData, alertCreated, actuatorChanged, deviceStatusChanged, irrigationStarted.
 /// </summary>
 [Authorize]
-public class FarmHub(AppDbContext db) : Hub
+public class FarmHub(IUnitOfWork uow) : Hub
 {
     public const string AllFarmsGroup = "farms:all";
     public static string FarmGroup(int farmId) => $"farm:{farmId}";
@@ -26,7 +28,7 @@ public class FarmHub(AppDbContext db) : Hub
         }
         else if (int.TryParse(Context.User?.FindFirstValue(ClaimTypes.NameIdentifier), out var uid))
         {
-            var farmIds = await db.Farms.Where(f => f.UserId == uid).Select(f => f.Id).ToListAsync();
+            var farmIds = await uow.Farms.GetIdsOwnedByAsync(uid);
             foreach (var id in farmIds)
                 await Groups.AddToGroupAsync(Context.ConnectionId, FarmGroup(id));
         }
@@ -39,7 +41,7 @@ public class FarmHub(AppDbContext db) : Hub
         var role = Context.User?.FindFirstValue(ClaimTypes.Role);
         var allowed = role is Roles.Admin or Roles.Manager ||
                       (int.TryParse(Context.User?.FindFirstValue(ClaimTypes.NameIdentifier), out var uid) &&
-                       await db.Farms.AnyAsync(f => f.Id == farmId && f.UserId == uid));
+                       await uow.Farms.IsOwnedByAsync(farmId, uid));
         if (allowed) await Groups.AddToGroupAsync(Context.ConnectionId, FarmGroup(farmId));
         return allowed;
     }

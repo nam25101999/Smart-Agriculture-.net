@@ -3,6 +3,8 @@ using SmartFarm.Api.DTOs;
 using SmartFarm.Api.Entities;
 using Microsoft.EntityFrameworkCore;
 
+using SmartFarm.Api.Repositories;
+
 namespace SmartFarm.Api.Services;
 
 /// <summary>
@@ -15,7 +17,7 @@ public interface ISensorProcessingService
 }
 
 public class SensorProcessingService(
-    AppDbContext db,
+    IUnitOfWork uow,
     IAlertRaiser alertRaiser,
     IActuatorControlService actuatorControl,
     IRealtimeNotifier notifier,
@@ -27,7 +29,7 @@ public class SensorProcessingService(
     public async Task<TelemetryResultDto> IngestAsync(IotDevice device, TelemetryDto t, CancellationToken ct = default)
     {
         var now = DateTime.UtcNow;
-        var zone = device.Zone ?? await db.Zones.FirstAsync(z => z.Id == device.ZoneId, ct);
+        var zone = device.Zone ?? await uow.Zones.Query().FirstAsync(z => z.Id == device.ZoneId, ct);
 
         // 1. Lưu số đo
         var reading = new SensorData
@@ -43,7 +45,7 @@ public class SensorProcessingService(
             Co2Ppm = t.Co2Ppm,
             RecordedAt = t.RecordedAt is { } r && r <= now.AddMinutes(5) ? DateTime.SpecifyKind(r, DateTimeKind.Utc) : now
         };
-        db.SensorData.Add(reading);
+        uow.SensorData.Add(reading);
 
         // 2. Thiết bị còn sống
         var wasOffline = device.Status is DeviceStatus.Offline or DeviceStatus.Error;
@@ -53,7 +55,7 @@ public class SensorProcessingService(
 
         // 3 + 4. So ngưỡng cây trồng đang canh tác trong khu vực
         var createdAlerts = new List<Alert>();
-        var crop = await db.PlantingSeasons
+        var crop = await uow.PlantingSeasons.Query()
             .Where(s => s.ZoneId == device.ZoneId &&
                         (s.Status == SeasonStatus.Growing || s.Status == SeasonStatus.Harvesting))
             .OrderByDescending(s => s.StartDate)
@@ -72,7 +74,7 @@ public class SensorProcessingService(
         // 5. Luật tự động hóa của khu vực
         var changedActuators = new List<Actuator>();
         var rulesTriggered = 0;
-        var rules = await db.AutomationRules
+        var rules = await uow.AutomationRules.Query()
             .Include(r => r.Actuator)
             .Where(r => r.ZoneId == device.ZoneId && r.IsEnabled)
             .ToListAsync(ct);
@@ -93,7 +95,7 @@ public class SensorProcessingService(
 
             if (rule.TurnOn && IrrigationActuators.Contains(rule.Actuator.ActuatorType))
             {
-                db.IrrigationLogs.Add(new IrrigationLog
+                uow.IrrigationLogs.Add(new IrrigationLog
                 {
                     ZoneId = device.ZoneId,
                     Source = CommandSource.Automation,
@@ -109,7 +111,7 @@ public class SensorProcessingService(
                 rule.Id, rule.Actuator.Id, rule.TurnOn ? "ON" : "OFF");
         }
 
-        await db.SaveChangesAsync(ct);
+        await uow.SaveChangesAsync(ct);
 
         // 6. Realtime
         await notifier.PublishAsync(zone.FarmId, RealtimeEvents.SensorData, reading, ct);
@@ -133,7 +135,7 @@ public class SensorProcessingService(
     }
 
     private async Task<List<ActuatorCommandDto>> GetCommandsAsync(int deviceId, CancellationToken ct) =>
-        await db.Actuators.Where(a => a.IotDeviceId == deviceId)
+        await uow.Actuators.Query().Where(a => a.IotDeviceId == deviceId)
             .OrderBy(a => a.ChannelPin)
             .Select(a => new ActuatorCommandDto
             {
@@ -146,7 +148,7 @@ public class SensorProcessingService(
 
     private async Task ResolveOfflineAlertsAsync(int deviceId, DateTime now, CancellationToken ct)
     {
-        var open = await db.Alerts
+        var open = await uow.Alerts.Query()
             .Where(a => a.IotDeviceId == deviceId && a.AlertType == AlertType.DeviceOffline && !a.IsResolved)
             .ToListAsync(ct);
         foreach (var a in open)

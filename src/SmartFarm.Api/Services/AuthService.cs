@@ -7,6 +7,8 @@ using SmartFarm.Api.Jwt;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
+using SmartFarm.Api.Repositories;
+
 namespace SmartFarm.Api.Services;
 
 public interface IAuthService
@@ -23,7 +25,7 @@ public interface IAuthService
 }
 
 public class AuthService(
-    AppDbContext db,
+    IUnitOfWork uow,
     IJwtService jwt,
     ICurrentUser currentUser,
     IEmailSender emailSender,
@@ -36,7 +38,7 @@ public class AuthService(
     public async Task<UserResponseDto> RegisterAsync(RegisterRequestDto dto, CancellationToken ct = default)
     {
         var email = Normalize(dto.Email);
-        if (await db.Users.AnyAsync(u => u.Email == email, ct))
+        if (await uow.Users.EmailExistsAsync(email, ct))
             throw new ConflictException("Email này đã được sử dụng!");
 
         // Đăng ký công khai luôn là Farmer; chỉ Admin mới cấp vai trò khác
@@ -50,15 +52,15 @@ public class AuthService(
             IsActive = true,
             CreatedAt = DateTime.UtcNow
         };
-        db.Users.Add(user);
-        await db.SaveChangesAsync(ct);
+        uow.Users.Add(user);
+        await uow.SaveChangesAsync(ct);
         return UserMapper.ToDto(user);
     }
 
     public async Task<LoginResponseDto> LoginAsync(LoginRequestDto dto, CancellationToken ct = default)
     {
         var email = Normalize(dto.Email);
-        var user = await db.Users.FirstOrDefaultAsync(u => u.Email == email, ct);
+        var user = await uow.Users.GetByEmailAsync(email, ct);
         var now = DateTime.UtcNow;
 
         if (user == null || !user.IsActive)
@@ -80,7 +82,7 @@ public class AuthService(
                 user.FailedLoginCount = 0;
                 logger.LogWarning("User {UserId} locked out after repeated failed logins", user.Id);
             }
-            await db.SaveChangesAsync(ct);
+            await uow.SaveChangesAsync(ct);
             throw new UnauthorizedException(InvalidLogin);
         }
 
@@ -93,7 +95,7 @@ public class AuthService(
     public async Task<LoginResponseDto> RefreshAsync(string refreshToken, CancellationToken ct = default)
     {
         var hash = SecurityHelper.Sha256(refreshToken);
-        var stored = await db.RefreshTokens.Include(t => t.User)
+        var stored = await uow.RefreshTokens.Query().Include(t => t.User)
             .FirstOrDefaultAsync(t => t.TokenHash == hash, ct);
 
         if (stored == null || stored.ExpiresAt <= DateTime.UtcNow || stored.User == null || !stored.User.IsActive)
@@ -103,7 +105,7 @@ public class AuthService(
         {
             // Token đã thu hồi bị dùng lại => có thể bị đánh cắp: thu hồi toàn bộ phiên của người dùng
             await RevokeAllAsync(stored.UserId, ct);
-            await db.SaveChangesAsync(ct);
+            await uow.SaveChangesAsync(ct);
             logger.LogWarning("Reuse of revoked refresh token detected for user {UserId}", stored.UserId);
             throw new UnauthorizedException("Refresh token không hợp lệ hoặc đã hết hạn");
         }
@@ -116,18 +118,18 @@ public class AuthService(
     {
         var uid = currentUser.RequireUserId();
         var hash = SecurityHelper.Sha256(refreshToken);
-        var stored = await db.RefreshTokens.FirstOrDefaultAsync(t => t.TokenHash == hash && t.UserId == uid, ct);
+        var stored = await uow.RefreshTokens.Query().FirstOrDefaultAsync(t => t.TokenHash == hash && t.UserId == uid, ct);
         if (stored is { RevokedAt: null })
         {
             stored.RevokedAt = DateTime.UtcNow;
-            await db.SaveChangesAsync(ct);
+            await uow.SaveChangesAsync(ct);
         }
     }
 
     public async Task<UserResponseDto> GetProfileAsync(CancellationToken ct = default)
     {
         var uid = currentUser.RequireUserId();
-        var user = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == uid, ct)
+        var user = await uow.Users.QueryNoTracking().FirstOrDefaultAsync(u => u.Id == uid, ct)
                    ?? throw new NotFoundException("Không tìm thấy người dùng");
         return UserMapper.ToDto(user);
     }
@@ -135,7 +137,7 @@ public class AuthService(
     public async Task ChangePasswordAsync(ChangePasswordDto dto, CancellationToken ct = default)
     {
         var uid = currentUser.RequireUserId();
-        var user = await db.Users.FirstOrDefaultAsync(u => u.Id == uid, ct)
+        var user = await uow.Users.Query().FirstOrDefaultAsync(u => u.Id == uid, ct)
                    ?? throw new NotFoundException("Không tìm thấy người dùng");
 
         if (!BCrypt.Net.BCrypt.Verify(dto.CurrentPassword, user.Password))
@@ -144,13 +146,13 @@ public class AuthService(
         user.Password = BCrypt.Net.BCrypt.HashPassword(dto.NewPassword);
         user.UpdatedAt = DateTime.UtcNow;
         await RevokeAllAsync(uid, ct);
-        await db.SaveChangesAsync(ct);
+        await uow.SaveChangesAsync(ct);
     }
 
     public async Task ForgotPasswordAsync(string email, CancellationToken ct = default)
     {
         // Luôn trả về thành công để không lộ email nào tồn tại
-        var user = await db.Users.FirstOrDefaultAsync(u => u.Email == Normalize(email) && u.IsActive, ct);
+        var user = await uow.Users.Query().FirstOrDefaultAsync(u => u.Email == Normalize(email) && u.IsActive, ct);
         if (user == null) return;
         if (!emailSender.IsEnabled)
         {
@@ -159,13 +161,13 @@ public class AuthService(
         }
 
         var raw = SecurityHelper.GenerateToken(32);
-        db.PasswordResetTokens.Add(new PasswordResetToken
+        uow.PasswordResetTokens.Add(new PasswordResetToken
         {
             UserId = user.Id,
             TokenHash = SecurityHelper.Sha256(raw),
             ExpiresAt = DateTime.UtcNow.AddMinutes(security.Value.PasswordResetTokenMinutes)
         });
-        await db.SaveChangesAsync(ct);
+        await uow.SaveChangesAsync(ct);
 
         var link = $"{security.Value.FrontendUrl.TrimEnd('/')}/reset-password?email={Uri.EscapeDataString(user.Email)}&token={Uri.EscapeDataString(raw)}";
         var html = $"<p>Xin chào {WebUtility.HtmlEncode(user.FullName)},</p>" +
@@ -185,7 +187,7 @@ public class AuthService(
     public async Task ResetPasswordAsync(ResetPasswordDto dto, CancellationToken ct = default)
     {
         var hash = SecurityHelper.Sha256(dto.Token);
-        var token = await db.PasswordResetTokens.Include(t => t.User)
+        var token = await uow.PasswordResetTokens.Query().Include(t => t.User)
             .FirstOrDefaultAsync(t => t.TokenHash == hash, ct);
 
         if (token?.User == null || token.UsedAt != null || token.ExpiresAt <= DateTime.UtcNow ||
@@ -198,24 +200,24 @@ public class AuthService(
         token.User.LockoutEndAt = null;
         token.User.UpdatedAt = DateTime.UtcNow;
         await RevokeAllAsync(token.UserId, ct);
-        await db.SaveChangesAsync(ct);
+        await uow.SaveChangesAsync(ct);
     }
 
     public async Task<UserResponseDto> UpdateNotificationSettingsAsync(NotificationSettingsDto dto, CancellationToken ct = default)
     {
         var uid = currentUser.RequireUserId();
-        var user = await db.Users.FirstAsync(u => u.Id == uid, ct);
+        var user = await uow.Users.Query().FirstAsync(u => u.Id == uid, ct);
         user.NotifyByEmail = dto.NotifyByEmail;
         user.TelegramChatId = string.IsNullOrWhiteSpace(dto.TelegramChatId) ? null : dto.TelegramChatId.Trim();
         user.NotifyMinSeverity = dto.NotifyMinSeverity;
         user.UpdatedAt = DateTime.UtcNow;
-        await db.SaveChangesAsync(ct);
+        await uow.SaveChangesAsync(ct);
         return UserMapper.ToDto(user);
     }
 
     private async Task RevokeAllAsync(int userId, CancellationToken ct)
     {
-        var tokens = await db.RefreshTokens.Where(t => t.UserId == userId && t.RevokedAt == null).ToListAsync(ct);
+        var tokens = await uow.RefreshTokens.Query().Where(t => t.UserId == userId && t.RevokedAt == null).ToListAsync(ct);
         foreach (var t in tokens) t.RevokedAt = DateTime.UtcNow;
     }
 
@@ -225,13 +227,13 @@ public class AuthService(
         var rawRefresh = SecurityHelper.GenerateToken(48);
         var refreshExpires = DateTime.UtcNow.AddDays(options.Value.RefreshTokenDays);
 
-        db.RefreshTokens.Add(new RefreshToken
+        uow.RefreshTokens.Add(new RefreshToken
         {
             UserId = user.Id,
             TokenHash = SecurityHelper.Sha256(rawRefresh),
             ExpiresAt = refreshExpires
         });
-        await db.SaveChangesAsync(ct);
+        await uow.SaveChangesAsync(ct);
 
         return new LoginResponseDto
         {

@@ -5,7 +5,14 @@ export type AlertSeverity = 'Info' | 'Warning' | 'Critical';
 export type SeasonStatus = 'Planned' | 'Growing' | 'Harvesting' | 'Completed' | 'Failed';
 export type ZoneType = 'OpenField' | 'Greenhouse' | 'Hydroponic' | 'VerticalFarm';
 export type ActuatorType = 'WaterPump' | 'DripValve' | 'VentilationFan' | 'ShadeCurtain' | 'GrowLight' | 'Heater' | 'Mister';
+export type DeviceType = 'SensorStation' | 'ActuatorController' | 'Gateway';
+export type DeviceStatus = 'Offline' | 'Online' | 'Maintenance' | 'Error';
+export type SensorMetric = 'Temperature' | 'Humidity' | 'SoilMoisture' | 'SoilPh' | 'LightLux' | 'Co2Ppm';
+export type ComparisonOperator = 'GreaterThan' | 'GreaterThanOrEqual' | 'LessThan' | 'LessThanOrEqual';
+export type ActivityType = 'Fertilizing' | 'PestControl' | 'Pruning' | 'Weeding' | 'Seeding' | 'SoilPreparation' | 'Inspection' | 'Other';
+export type CommandSource = 'Manual' | 'Schedule' | 'Automation' | 'AutoOff' | 'Device';
 export type FileKind = 'Image' | 'Document';
+export type FileOwnerType = 'Farm' | 'Zone' | 'Crop' | 'PlantingSeason' | 'FarmActivity' | 'HarvestRecord' | 'User';
 
 export interface Paged<T> {
   items: T[];
@@ -13,8 +20,11 @@ export interface Paged<T> {
   pageSize: number;
   totalCount: number;
   totalPages: number;
+  hasNextPage?: boolean;
+  hasPreviousPage?: boolean;
 }
 
+// ---------- Người dùng ----------
 export interface User {
   id: number;
   fullName: string;
@@ -22,6 +32,11 @@ export interface User {
   phoneNumber?: string | null;
   role: Role;
   isActive: boolean;
+  createdAt?: string;
+  lastLoginAt?: string | null;
+  notifyByEmail?: boolean;
+  telegramChatId?: string | null;
+  notifyMinSeverity?: AlertSeverity;
 }
 
 export interface LoginResponse {
@@ -31,20 +46,7 @@ export interface LoginResponse {
   user: User;
 }
 
-export interface Alert {
-  id: number;
-  zoneId: number;
-  iotDeviceId?: number | null;
-  alertType: string;
-  title: string;
-  message: string;
-  severity: AlertSeverity;
-  isResolved: boolean;
-  resolvedAt?: string | null;
-  resolvedBy?: string | null;
-  createdAt: string;
-}
-
+// ---------- Dashboard ----------
 export interface AlertCount { total: number; info: number; warning: number; critical: number; }
 
 export interface SeasonProgress {
@@ -76,6 +78,14 @@ export interface Overview {
   upcomingHarvests: SeasonProgress[];
 }
 
+export interface HarvestReport {
+  totalQuantityKg: number;
+  totalRevenue: number;
+  byCrop: { cropId: number; cropName: string; quantityKg: number; revenue: number; harvestCount: number }[];
+  byMonth: { year: number; month: number; quantityKg: number; revenue: number }[];
+}
+
+// ---------- Nông trại / khu vực ----------
 export interface Farm {
   id: number;
   name: string;
@@ -84,6 +94,7 @@ export interface Farm {
   latitude?: number | null;
   longitude?: number | null;
   userId?: number | null;
+  createdAt?: string;
 }
 
 export interface Zone {
@@ -99,6 +110,7 @@ export interface Zone {
 export interface SensorReading {
   id: number;
   zoneId?: number | null;
+  iotDeviceId?: number | null;
   deviceCode: string;
   temperature: number;
   humidity: number;
@@ -148,7 +160,25 @@ export interface SensorAggregate {
   avgTemperature: number;
   avgHumidity: number;
   avgSoilMoisture: number;
+  avgSoilPh?: number | null;
+  avgLightLux?: number | null;
+  avgCo2Ppm?: number | null;
 }
+
+// ---------- Thiết bị ----------
+export interface IotDevice {
+  id: number;
+  zoneId: number;
+  deviceCode: string;
+  name: string;
+  deviceType: DeviceType;
+  status: DeviceStatus;
+  ipAddress?: string | null;
+  firmwareVersion?: string | null;
+  lastPingAt?: string | null;
+}
+
+export interface DeviceCredentials { device: IotDevice; apiKey: string; }
 
 export interface Actuator {
   id: number;
@@ -159,6 +189,22 @@ export interface Actuator {
   isActive: boolean;
   lastTriggeredAt?: string | null;
   autoOffAt?: string | null;
+  description?: string | null;
+}
+
+export interface AutomationRule {
+  id: number;
+  zoneId: number;
+  name: string;
+  metric: SensorMetric;
+  operator: ComparisonOperator;
+  threshold: number;
+  actuatorId: number;
+  turnOn: boolean;
+  durationMinutes?: number | null;
+  cooldownMinutes: number;
+  isEnabled: boolean;
+  lastTriggeredAt?: string | null;
 }
 
 export interface IrrigationSchedule {
@@ -180,7 +226,7 @@ export interface IrrigationLog {
   id: number;
   zoneId: number;
   irrigationScheduleId?: number | null;
-  source: string;
+  source: CommandSource;
   startedAt: string;
   durationMinutes: number;
   waterVolumeLiters?: number | null;
@@ -188,28 +234,59 @@ export interface IrrigationLog {
   notes?: string | null;
 }
 
-export interface CurrentWeather {
-  time: string;
-  temperatureC?: number | null;
-  humidityPercent?: number | null;
-  precipitationMm?: number | null;
-  windSpeedKmh?: number | null;
-  description?: string | null;
+// ---------- Cảnh báo ----------
+export interface Alert {
+  id: number;
+  zoneId: number;
+  iotDeviceId?: number | null;
+  alertType: string;
+  title: string;
+  message: string;
+  severity: AlertSeverity;
+  isResolved: boolean;
+  resolvedAt?: string | null;
+  resolvedBy?: string | null;
+  createdAt: string;
 }
 
-export interface DailyWeather {
-  date: string;
-  temperatureMinC?: number | null;
-  temperatureMaxC?: number | null;
-  precipitationMm?: number | null;
-  precipitationProbability?: number | null;
-  description?: string | null;
-}
-
+// ---------- Thời tiết ----------
 export interface Weather {
-  current?: CurrentWeather | null;
+  current?: {
+    time: string;
+    temperatureC?: number | null;
+    humidityPercent?: number | null;
+    precipitationMm?: number | null;
+    windSpeedKmh?: number | null;
+    description?: string | null;
+  } | null;
   rainNext24hMm: number;
-  daily: DailyWeather[];
+  hourly: { time: string; temperatureC?: number | null; precipitationMm?: number | null; precipitationProbability?: number | null }[];
+  daily: {
+    date: string;
+    temperatureMinC?: number | null;
+    temperatureMaxC?: number | null;
+    precipitationMm?: number | null;
+    precipitationProbability?: number | null;
+    weatherCode?: number | null;
+    description?: string | null;
+  }[];
+}
+
+// ---------- Cây trồng / vụ mùa ----------
+export interface Crop {
+  id: number;
+  name: string;
+  category?: string | null;
+  optimalTempMin: number;
+  optimalTempMax: number;
+  optimalHumidityMin: number;
+  optimalHumidityMax: number;
+  optimalSoilMoistureMin?: number | null;
+  optimalSoilMoistureMax?: number | null;
+  optimalPhMin?: number | null;
+  optimalPhMax?: number | null;
+  growthDurationDays?: number | null;
+  description?: string | null;
 }
 
 export interface PlantingSeason {
@@ -219,9 +296,45 @@ export interface PlantingSeason {
   seasonCode: string;
   startDate: string;
   expectedHarvestDate?: string | null;
+  actualHarvestDate?: string | null;
   status: SeasonStatus;
   estimatedYieldKg: number;
   actualYieldKg: number;
+  notes?: string | null;
+}
+
+export interface SeasonSummary {
+  seasonId: number;
+  seasonCode: string;
+  cropName: string;
+  zoneName: string;
+  status: SeasonStatus;
+  startDate: string;
+  expectedHarvestDate?: string | null;
+  daysSinceStart: number;
+  daysToHarvest?: number | null;
+  estimatedYieldKg: number;
+  actualYieldKg: number;
+  yieldAchievementPercent: number;
+  yieldPerM2: number;
+  harvestCount: number;
+  revenue: number;
+  totalCost: number;
+  profit: number;
+  costByActivity: Record<string, number>;
+}
+
+export interface FarmActivity {
+  id: number;
+  plantingSeasonId: number;
+  activityType: ActivityType;
+  performedAt: string;
+  material?: string | null;
+  quantity?: number | null;
+  unit?: string | null;
+  cost: number;
+  performedBy?: string | null;
+  notes?: string | null;
 }
 
 export interface HarvestRecord {
@@ -232,6 +345,7 @@ export interface HarvestRecord {
   qualityGrade: string;
   unitPrice?: number | null;
   harvestedBy?: string | null;
+  notes?: string | null;
   traceCode?: string | null;
 }
 
@@ -242,6 +356,7 @@ export interface TraceLink {
   qrImageUrl: string;
 }
 
+// ---------- Báo cáo ----------
 export interface ReportRow { harvestKg: number; revenue: number; cost: number; profit: number; }
 
 export interface ProductionReport {
@@ -259,6 +374,7 @@ export interface ProductionReport {
   costByActivity: { activityType: string; label: string; count: number; cost: number }[];
 }
 
+// ---------- Nhật ký thao tác ----------
 export interface AuditLog {
   id: number;
   userId?: number | null;
@@ -271,6 +387,7 @@ export interface AuditLog {
   createdAt: string;
 }
 
+// ---------- File ----------
 export interface FileItem {
   id: number;
   kind: FileKind;
@@ -278,6 +395,7 @@ export interface FileItem {
   downloadUrl: string;
   originalFileName?: string | null;
   caption?: string | null;
+  contentType: string;
   sizeBytes: number;
   createdAt: string;
 }

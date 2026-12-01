@@ -4,6 +4,8 @@ using SmartFarm.Api.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
+using SmartFarm.Api.Repositories;
+
 namespace SmartFarm.Api.Services;
 
 /// <summary>Bộ máy tưới: chạy lịch tưới đến hạn, tưới thủ công, tự tắt thiết bị hết giờ</summary>
@@ -21,7 +23,7 @@ public interface IIrrigationEngine
 }
 
 public class IrrigationEngine(
-    AppDbContext db,
+    IUnitOfWork uow,
     IActuatorControlService actuatorControl,
     IRealtimeNotifier notifier,
     IWeatherService weather,
@@ -37,7 +39,7 @@ public class IrrigationEngine(
     public async Task<IrrigationLog> StartAsync(int zoneId, int durationMinutes, CommandSource source, int? scheduleId,
         decimal? waterVolumeLiters, string? triggeredBy, DateTime utcNow, CancellationToken ct = default)
     {
-        var actuators = await db.Actuators
+        var actuators = await uow.Actuators.Query()
             .Where(a => a.IotDevice!.ZoneId == zoneId &&
                         (a.ActuatorType == ActuatorType.WaterPump || a.ActuatorType == ActuatorType.DripValve) &&
                         a.IotDevice.Status != DeviceStatus.Maintenance)
@@ -61,10 +63,10 @@ public class IrrigationEngine(
             WaterVolumeLiters = waterVolumeLiters,
             ActuatorCount = actuators.Count
         };
-        db.IrrigationLogs.Add(log);
-        await db.SaveChangesAsync(ct);
+        uow.IrrigationLogs.Add(log);
+        await uow.SaveChangesAsync(ct);
 
-        var farmId = await db.Zones.Where(z => z.Id == zoneId).Select(z => z.FarmId).FirstAsync(ct);
+        var farmId = await uow.Zones.Query().Where(z => z.Id == zoneId).Select(z => z.FarmId).FirstAsync(ct);
         await notifier.PublishAsync(farmId, RealtimeEvents.IrrigationStarted, log, ct);
         await actuatorControl.PublishAsync(actuators, ct);
         return log;
@@ -75,7 +77,7 @@ public class IrrigationEngine(
         var tz = options.Value.GetTimeZone();
         var localNow = TimeZoneInfo.ConvertTimeFromUtc(utcNow, tz);
 
-        var schedules = await db.IrrigationSchedules
+        var schedules = await uow.IrrigationSchedules.Query()
             .Where(s => s.IsEnabled && s.IsAutomated && s.Zone!.IsActive)
             .ToListAsync(ct);
 
@@ -97,7 +99,7 @@ public class IrrigationEngine(
             if (s.SkipIfSoilMoistureAbove.HasValue)
             {
                 var freshSince = utcNow - FreshReadingWindow;
-                var latestMoisture = await db.SensorData
+                var latestMoisture = await uow.SensorData.Query()
                     .Where(d => d.ZoneId == s.ZoneId && d.RecordedAt >= freshSince)
                     .OrderByDescending(d => d.RecordedAt)
                     .Select(d => (decimal?)d.SoilMoisture)
@@ -131,23 +133,23 @@ public class IrrigationEngine(
             }
             catch (BadRequestException ex)
             {
-                db.IrrigationLogs.Add(new IrrigationLog
+                uow.IrrigationLogs.Add(new IrrigationLog
                 {
                     ZoneId = s.ZoneId, IrrigationScheduleId = s.Id, Source = CommandSource.Schedule,
                     StartedAt = utcNow, PlannedEndAt = utcNow, Notes = "Thất bại: " + ex.Message
                 });
-                await db.SaveChangesAsync(ct);
+                await uow.SaveChangesAsync(ct);
                 logger.LogWarning("Irrigation schedule {ScheduleId} failed: {Message}", s.Id, ex.Message);
             }
         }
 
-        await db.SaveChangesAsync(ct);
+        await uow.SaveChangesAsync(ct);
         return processed;
     }
 
     private async Task LogSkippedAsync(IrrigationSchedule s, DateTime utcNow, string notes, CancellationToken ct)
     {
-        db.IrrigationLogs.Add(new IrrigationLog
+        uow.IrrigationLogs.Add(new IrrigationLog
         {
             ZoneId = s.ZoneId,
             IrrigationScheduleId = s.Id,
@@ -158,7 +160,7 @@ public class IrrigationEngine(
             ActuatorCount = 0,
             Notes = notes
         });
-        await db.SaveChangesAsync(ct);
+        await uow.SaveChangesAsync(ct);
     }
 
     /// <summary>
@@ -167,7 +169,7 @@ public class IrrigationEngine(
     /// </summary>
     private async Task<decimal?> GetRainForZoneAsync(int zoneId, DateTime utcNow, CancellationToken ct)
     {
-        var zone = await db.Zones.Where(z => z.Id == zoneId)
+        var zone = await uow.Zones.Query().Where(z => z.Id == zoneId)
             .Select(z => new { z.ZoneType, z.Farm!.Latitude, z.Farm.Longitude })
             .FirstOrDefaultAsync(ct);
         if (zone is not { ZoneType: ZoneType.OpenField, Latitude: { } lat, Longitude: { } lon }) return null;
@@ -185,7 +187,7 @@ public class IrrigationEngine(
 
     public async Task<int> ProcessAutoOffAsync(DateTime utcNow, CancellationToken ct = default)
     {
-        var expired = await db.Actuators
+        var expired = await uow.Actuators.Query()
             .Where(a => a.IsActive && a.AutoOffAt != null && a.AutoOffAt <= utcNow)
             .ToListAsync(ct);
 
@@ -194,7 +196,7 @@ public class IrrigationEngine(
 
         if (expired.Count > 0)
         {
-            await db.SaveChangesAsync(ct);
+            await uow.SaveChangesAsync(ct);
             await actuatorControl.PublishAsync(expired, ct);
         }
         return expired.Count;

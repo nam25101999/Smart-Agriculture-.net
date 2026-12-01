@@ -6,6 +6,8 @@ using SmartFarm.Api.Entities;
 using Microsoft.EntityFrameworkCore;
 using QRCoder;
 
+using SmartFarm.Api.Repositories;
+
 namespace SmartFarm.Api.Services;
 
 public interface ITraceabilityService
@@ -17,7 +19,7 @@ public interface ITraceabilityService
     Task<TraceDto> GetPublicAsync(string code, CancellationToken ct = default);
 }
 
-public class TraceabilityService(AppDbContext db, IHarvestRecordService harvests, IFileStorage storage) : ITraceabilityService
+public class TraceabilityService(IUnitOfWork uow, IHarvestRecordService harvests, IFileStorage storage) : ITraceabilityService
 {
     // Bỏ các ký tự dễ nhầm (0/o, 1/l/i) để đọc / gõ tay dễ hơn
     private const string Alphabet = "abcdefghjkmnpqrstuvwxyz23456789";
@@ -43,7 +45,7 @@ public class TraceabilityService(AppDbContext db, IHarvestRecordService harvests
         if (record.TraceCode is null)
         {
             record.TraceCode = NewCode();
-            await db.SaveChangesAsync(ct);
+            await uow.SaveChangesAsync(ct);
         }
         return record.TraceCode;
     }
@@ -53,7 +55,7 @@ public class TraceabilityService(AppDbContext db, IHarvestRecordService harvests
         code = code.Trim().ToLowerInvariant();
         if (!IsValidCode(code)) throw new NotFoundException("Không tìm thấy mã truy xuất");
 
-        var h = await db.HarvestRecords.AsNoTracking()
+        var h = await uow.HarvestRecords.QueryNoTracking()
                     .Where(x => x.TraceCode == code)
                     .Select(x => new
                     {
@@ -67,14 +69,14 @@ public class TraceabilityService(AppDbContext db, IHarvestRecordService harvests
                 ?? throw new NotFoundException("Không tìm thấy mã truy xuất");
 
         // Chỉ các công việc trước khi thu hoạch lô này; không công khai chi phí, người thực hiện, ghi chú nội bộ
-        var activities = await db.FarmActivities.AsNoTracking()
+        var activities = await uow.FarmActivities.QueryNoTracking()
             .Where(a => a.PlantingSeasonId == h.PlantingSeasonId && a.PerformedAt <= h.HarvestDate)
             .OrderBy(a => a.PerformedAt)
             .Select(a => new { a.Id, a.PerformedAt, a.ActivityType, a.Material, a.Quantity, a.Unit })
             .ToListAsync(ct);
 
         var activityIds = activities.Select(a => a.Id).ToList();
-        var images = await db.FileAttachments.AsNoTracking()
+        var images = await uow.FileAttachments.QueryNoTracking()
             .Where(f => f.Kind == FileKind.Image &&
                         ((f.OwnerType == FileOwnerType.HarvestRecord && f.OwnerId == h.Id) ||
                          (f.OwnerType == FileOwnerType.PlantingSeason && f.OwnerId == h.PlantingSeasonId) ||

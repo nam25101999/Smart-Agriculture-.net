@@ -4,6 +4,8 @@ using SmartFarm.Api.DTOs;
 using SmartFarm.Api.Entities;
 using Microsoft.EntityFrameworkCore;
 
+using SmartFarm.Api.Repositories;
+
 namespace SmartFarm.Api.Services;
 
 public interface IHarvestRecordService
@@ -15,12 +17,12 @@ public interface IHarvestRecordService
     Task DeleteAsync(int id, CancellationToken ct = default);
 }
 
-public class HarvestRecordService(AppDbContext db, IAccessService access, IFileService files) : IHarvestRecordService
+public class HarvestRecordService(IUnitOfWork uow, IAccessService access, IFileService files) : IHarvestRecordService
 {
     private IQueryable<HarvestRecord> Scoped()
     {
         var seasonIds = access.Seasons().Select(s => s.Id);
-        return db.HarvestRecords.Where(h => seasonIds.Contains(h.PlantingSeasonId));
+        return uow.HarvestRecords.Query().Where(h => seasonIds.Contains(h.PlantingSeasonId));
     }
 
     public async Task<PagedResult<HarvestRecord>> GetPagedAsync(HarvestQuery q, CancellationToken ct = default, int maxPageSize = 500)
@@ -60,16 +62,16 @@ public class HarvestRecordService(AppDbContext db, IAccessService access, IFileS
             TraceCode = TraceabilityService.NewCode(),
             CreatedAt = DateTime.UtcNow
         };
-        db.HarvestRecords.Add(record);
+        uow.HarvestRecords.Add(record);
         season.ActualYieldKg += record.QuantityKg;
-        await db.SaveChangesAsync(ct);
+        await uow.SaveChangesAsync(ct);
         return record;
     }
 
     public async Task<HarvestRecord> UpdateAsync(int id, UpdateHarvestRecordDto dto, CancellationToken ct = default)
     {
         var record = await GetByIdAsync(id, ct);
-        var season = await db.PlantingSeasons.FirstAsync(s => s.Id == record.PlantingSeasonId, ct);
+        var season = await uow.PlantingSeasons.Query().FirstAsync(s => s.Id == record.PlantingSeasonId, ct);
 
         season.ActualYieldKg += dto.QuantityKg - record.QuantityKg;
         record.HarvestDate = dto.HarvestDate;
@@ -78,17 +80,17 @@ public class HarvestRecordService(AppDbContext db, IAccessService access, IFileS
         record.UnitPrice = dto.UnitPrice;
         record.HarvestedBy = dto.HarvestedBy;
         record.Notes = dto.Notes;
-        await db.SaveChangesAsync(ct);
+        await uow.SaveChangesAsync(ct);
         return record;
     }
 
     public async Task DeleteAsync(int id, CancellationToken ct = default)
     {
         var record = await GetByIdAsync(id, ct);
-        var season = await db.PlantingSeasons.FirstAsync(s => s.Id == record.PlantingSeasonId, ct);
+        var season = await uow.PlantingSeasons.Query().FirstAsync(s => s.Id == record.PlantingSeasonId, ct);
         season.ActualYieldKg = Math.Max(0, season.ActualYieldKg - record.QuantityKg);
-        db.HarvestRecords.Remove(record);
-        await db.SaveChangesAsync(ct);
+        uow.HarvestRecords.Remove(record);
+        await uow.SaveChangesAsync(ct);
         await files.PurgeOwnersAsync(FileOwnerType.HarvestRecord, [id], ct);
     }
 }

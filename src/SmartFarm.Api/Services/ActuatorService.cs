@@ -4,6 +4,8 @@ using SmartFarm.Api.DTOs;
 using SmartFarm.Api.Entities;
 using Microsoft.EntityFrameworkCore;
 
+using SmartFarm.Api.Repositories;
+
 namespace SmartFarm.Api.Services;
 
 public interface IActuatorService
@@ -19,7 +21,7 @@ public interface IActuatorService
 }
 
 public class ActuatorService(
-    AppDbContext db,
+    IUnitOfWork uow,
     IAccessService access,
     IActuatorControlService control,
     ICurrentUser currentUser) : IActuatorService
@@ -52,8 +54,8 @@ public class ActuatorService(
             IsActive = false,
             Description = dto.Description
         };
-        db.Actuators.Add(actuator);
-        await db.SaveChangesAsync(ct);
+        uow.Actuators.Add(actuator);
+        await uow.SaveChangesAsync(ct);
         return actuator;
     }
 
@@ -65,14 +67,14 @@ public class ActuatorService(
         actuator.ActuatorType = dto.ActuatorType;
         actuator.ChannelPin = dto.ChannelPin;
         actuator.Description = dto.Description;
-        await db.SaveChangesAsync(ct);
+        await uow.SaveChangesAsync(ct);
         return actuator;
     }
 
     public async Task<Actuator> ControlAsync(int id, ControlActuatorDto dto, CancellationToken ct = default)
     {
         var actuator = await access.GetActuatorAsync(id, ct);
-        var deviceStatus = await db.IotDevices.Where(d => d.Id == actuator.IotDeviceId).Select(d => d.Status).FirstAsync(ct);
+        var deviceStatus = await uow.IotDevices.Query().Where(d => d.Id == actuator.IotDeviceId).Select(d => d.Status).FirstAsync(ct);
         if (dto.TurnOn && deviceStatus == DeviceStatus.Maintenance)
             throw new BadRequestException("Bộ điều khiển đang bảo trì, không thể bật thiết bị");
 
@@ -90,21 +92,21 @@ public class ActuatorService(
     public async Task<PagedResult<ActuatorLog>> GetLogsAsync(int id, PagedQuery paging, CancellationToken ct = default)
     {
         await access.GetActuatorAsync(id, ct);
-        return await db.ActuatorLogs.AsNoTracking().Where(l => l.ActuatorId == id)
+        return await uow.ActuatorLogs.QueryNoTracking().Where(l => l.ActuatorId == id)
             .OrderByDescending(l => l.CreatedAt).ThenByDescending(l => l.Id).ToPagedAsync(paging, ct);
     }
 
     public async Task DeleteAsync(int id, CancellationToken ct = default)
     {
         var actuator = await access.GetActuatorAsync(id, ct);
-        db.AutomationRules.RemoveRange(await db.AutomationRules.Where(r => r.ActuatorId == id).ToListAsync(ct));
-        db.Actuators.Remove(actuator);
-        await db.SaveChangesAsync(ct);
+        uow.AutomationRules.RemoveRange(await uow.AutomationRules.Query().Where(r => r.ActuatorId == id).ToListAsync(ct));
+        uow.Actuators.Remove(actuator);
+        await uow.SaveChangesAsync(ct);
     }
 
     private async Task EnsurePinFreeAsync(int deviceId, int pin, int? excludeId, CancellationToken ct)
     {
-        if (await db.Actuators.AnyAsync(a => a.IotDeviceId == deviceId && a.ChannelPin == pin && a.Id != excludeId, ct))
+        if (await uow.Actuators.AnyAsync(a => a.IotDeviceId == deviceId && a.ChannelPin == pin && a.Id != excludeId, ct))
             throw new ConflictException($"Kênh/chân {pin} của bộ điều khiển đã được sử dụng");
     }
 }

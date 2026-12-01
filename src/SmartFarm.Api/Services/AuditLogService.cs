@@ -4,6 +4,8 @@ using SmartFarm.Api.DTOs;
 using SmartFarm.Api.Entities;
 using Microsoft.EntityFrameworkCore;
 
+using SmartFarm.Api.Repositories;
+
 namespace SmartFarm.Api.Services;
 
 public interface IAuditLogService
@@ -11,11 +13,11 @@ public interface IAuditLogService
     Task<PagedResult<AuditLog>> GetPagedAsync(AuditLogQuery query, CancellationToken ct = default, int maxPageSize = 500);
 }
 
-public class AuditLogService(AppDbContext db) : IAuditLogService
+public class AuditLogService(IUnitOfWork uow) : IAuditLogService
 {
     public async Task<PagedResult<AuditLog>> GetPagedAsync(AuditLogQuery q, CancellationToken ct = default, int maxPageSize = 500)
     {
-        var query = db.AuditLogs.AsNoTracking();
+        var query = uow.AuditLogs.QueryNoTracking();
         if (q.UserId.HasValue) query = query.Where(a => a.UserId == q.UserId);
         if (q.SystemOnly == true) query = query.Where(a => a.UserId == null);
         if (q.SystemOnly == false) query = query.Where(a => a.UserId != null);

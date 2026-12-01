@@ -1,19 +1,27 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, type ReactNode } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { useAuth } from './auth/AuthContext';
-import Layout from './components/Layout';
+import AppLayout from './components/AppLayout';
 import { Loading } from './components/ui';
-const AlertsPage = lazy(() => import('./pages/AlertsPage'));
-const AuditPage = lazy(() => import('./pages/AuditPage'));
-const DashboardPage = lazy(() => import('./pages/DashboardPage'));
-const FarmDetailPage = lazy(() => import('./pages/FarmDetailPage'));
-const FarmsPage = lazy(() => import('./pages/FarmsPage'));
-const HarvestsPage = lazy(() => import('./pages/HarvestsPage'));
-import LoginPage from './pages/LoginPage';
-const ReportsPage = lazy(() => import('./pages/ReportsPage'));
-const ZoneDetailPage = lazy(() => import('./pages/ZoneDetailPage'));
+import ForgotPasswordPage from './pages/auth/ForgotPasswordPage';
+import LoginPage from './pages/auth/LoginPage';
+import ResetPasswordPage from './pages/auth/ResetPasswordPage';
 
-function RequireAuth({ children }: { children: React.ReactNode }) {
+const DashboardPage = lazy(() => import('./pages/DashboardPage'));
+const FarmsPage = lazy(() => import('./pages/farms/FarmsPage'));
+const FarmDetailPage = lazy(() => import('./pages/farms/FarmDetailPage'));
+const ZoneDetailPage = lazy(() => import('./pages/zones/ZoneDetailPage'));
+const SeasonsPage = lazy(() => import('./pages/seasons/SeasonsPage'));
+const SeasonDetailPage = lazy(() => import('./pages/seasons/SeasonDetailPage'));
+const HarvestsPage = lazy(() => import('./pages/HarvestsPage'));
+const AlertsPage = lazy(() => import('./pages/AlertsPage'));
+const ReportsPage = lazy(() => import('./pages/ReportsPage'));
+const CropsPage = lazy(() => import('./pages/CropsPage'));
+const AuditPage = lazy(() => import('./pages/AuditPage'));
+const UsersPage = lazy(() => import('./pages/UsersPage'));
+const ProfilePage = lazy(() => import('./pages/ProfilePage'));
+
+function RequireAuth({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const location = useLocation();
   if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
@@ -21,23 +29,30 @@ function RequireAuth({ children }: { children: React.ReactNode }) {
 }
 
 export default function App() {
-  const { user, canManage } = useAuth();
+  const { user, canManage, isAdmin } = useAuth();
   return (
-    <Suspense fallback={<Loading />}>
-    <Routes>
-      <Route path="/login" element={user ? <Navigate to="/" replace /> : <LoginPage />} />
-      <Route element={<RequireAuth><Layout /></RequireAuth>}>
-        <Route index element={<DashboardPage />} />
-        <Route path="farms" element={<FarmsPage />} />
-        <Route path="farms/:id" element={<FarmDetailPage />} />
-        <Route path="zones/:id" element={<ZoneDetailPage />} />
-        <Route path="alerts" element={<AlertsPage />} />
-        <Route path="harvests" element={<HarvestsPage />} />
-        <Route path="reports" element={<ReportsPage />} />
-        <Route path="audit" element={canManage ? <AuditPage /> : <Navigate to="/" replace />} />
-      </Route>
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+    <Suspense fallback={<Loading h={320} />}>
+      <Routes>
+        <Route path="/login" element={user ? <Navigate to="/" replace /> : <LoginPage />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
+        <Route element={<RequireAuth><AppLayout /></RequireAuth>}>
+          <Route index element={<DashboardPage />} />
+          <Route path="farms" element={<FarmsPage />} />
+          <Route path="farms/:id" element={<FarmDetailPage />} />
+          <Route path="zones/:id" element={<ZoneDetailPage />} />
+          <Route path="seasons" element={<SeasonsPage />} />
+          <Route path="seasons/:id" element={<SeasonDetailPage />} />
+          <Route path="harvests" element={<HarvestsPage />} />
+          <Route path="alerts" element={<AlertsPage />} />
+          <Route path="reports" element={<ReportsPage />} />
+          <Route path="crops" element={<CropsPage />} />
+          <Route path="profile" element={<ProfilePage />} />
+          <Route path="audit" element={canManage ? <AuditPage /> : <Navigate to="/" replace />} />
+          <Route path="users" element={isAdmin ? <UsersPage /> : <Navigate to="/" replace />} />
+        </Route>
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
     </Suspense>
   );
 }

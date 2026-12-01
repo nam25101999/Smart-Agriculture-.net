@@ -47,7 +47,22 @@ dotnet test SmartFarm.slnx
 
 ## Giao diện web (React)
 
-Mã nguồn ở [frontend/](frontend/) (React + TypeScript + Vite). Gồm: tổng quan, nông trại (dự báo thời tiết), khu vực (biểu đồ cảm biến, bật/tắt bơm realtime, tưới ngay, lịch tưới), cảnh báo, thu hoạch & mã QR, báo cáo Excel/PDF, nhật ký thao tác, ảnh & tài liệu. Dùng tốt trên điện thoại.
+Mã nguồn ở [frontend/](frontend/) – React + TypeScript + Vite + [Mantine](https://mantine.dev) (giao diện sáng / tối, dùng tốt trên điện thoại).
+
+| Màn hình | Chức năng |
+|---|---|
+| Đăng nhập | Đăng nhập, quên mật khẩu, đặt lại mật khẩu qua email |
+| Tổng quan | Thiết bị online, cảnh báo, tưới hôm nay, doanh thu / lợi nhuận tháng, biểu đồ 12 tháng, sắp thu hoạch |
+| Nông trại | Thêm / sửa / xóa nông trại (tọa độ GPS), dự báo thời tiết, khu vực, thiết bị IoT (cấp / cấp lại API key), ảnh & tài liệu |
+| Khu vực | Số đo so với ngưỡng tối ưu, biểu đồ 24h–30 ngày, bật/tắt bơm – van – quạt realtime, tưới ngay, lịch tưới (hoãn khi mưa), luật tự động |
+| Vụ mùa | Tạo vụ, chuyển trạng thái, nhật ký canh tác (chi phí), thu hoạch, mã QR truy xuất, lợi nhuận & cơ cấu chi phí |
+| Thu hoạch & QR | Toàn bộ lô thu hoạch, in mã QR, ảnh lô hàng, xuất CSV |
+| Cảnh báo | Lọc theo mức độ / nông trại, xử lý từng cái hoặc tất cả; cảnh báo mới hiện ngay (SignalR) |
+| Báo cáo | Theo tháng / năm / nông trại, tải Excel & PDF |
+| Danh mục cây trồng | Ngưỡng nhiệt độ, độ ẩm, độ ẩm đất, pH, thời gian sinh trưởng (Admin / Manager sửa) |
+| Nhật ký thao tác | Ai làm gì, lúc nào, thay đổi trường nào (Admin / Manager) |
+| Người dùng | Tạo tài khoản, phân quyền, khóa / mở khóa, đặt lại mật khẩu (Admin) |
+| Hồ sơ | Thông tin cá nhân, đổi mật khẩu, nhận cảnh báo qua email / Telegram |
 
 **Chạy thử nhanh không cần SQL Server** (chế độ demo, dữ liệu mất khi tắt):
 ```bash
@@ -206,6 +221,18 @@ DELETE /api/files/{id}
 - `url` dạng `/uploads/2026/12/<ngẫu-nhiên>.jpg` mở được không cần token: ảnh hiển thị trực tiếp trong `<img>`, tài liệu luôn được tải về. Tên ngẫu nhiên nên không đoán được, nhưng ai có link đều mở được. `downloadUrl` thì bắt buộc đăng nhập và giữ tên file gốc.
 - File lưu ở thư mục `uploads/` (Docker: volume `uploads-data`). Xóa đối tượng sẽ tự xóa file kèm theo.
 
+## Kiến trúc truy cập dữ liệu (Repository + Unit of Work)
+
+```
+Controller ──► Service (nghiệp vụ) ──► IUnitOfWork ──► IRepository<T> / IUserRepository ... ──► AppDbContext (EF Core) ──► SQL Server
+```
+
+- **`IRepository<T>`** (`Repositories/IRepository.cs`): thao tác chung cho mọi thực thể – `GetByIdAsync`, `Query` / `QueryNoTracking`, `AnyAsync`, `CountAsync`, `Add`, `Update`, `Remove`, `DeleteWhereAsync`.
+- **Repository riêng** kế thừa `IRepository<T>` và thêm truy vấn đặc thù: `IUserRepository.GetByEmailAsync`, `IFarmRepository.GetIdsOwnedByAsync`, `ISensorDataRepository.GetLatestForZoneAsync` / `DeleteOlderThanAsync`, `IHarvestRecordRepository.GetByTraceCodeAsync`.
+- **`IUnitOfWork`** gom tất cả repository dùng chung một phiên CSDL; mọi thay đổi được ghi cùng lúc bằng `SaveChangesAsync()` (một giao dịch). Đăng ký DI `Scoped` – mỗi request một Unit of Work.
+- Service, controller, hub, job nền **không phụ thuộc `AppDbContext`** – có test kiến trúc `RepositoryTests.Services_controllers_hubs_and_jobs_do_not_depend_on_DbContext` kiểm tra tự động.
+- Phân quyền dữ liệu: `AccessService` trả về truy vấn đã lọc theo người dùng (Farmer chỉ thấy nông trại của mình), dựng trên các repository.
+
 ## Cấu trúc
 
 ```
@@ -214,6 +241,7 @@ src/SmartFarm.Api/             Backend ASP.NET Core
   Controllers/                 Mỗi file một controller REST (Farms, Zones, Crops, PlantingSeasons, HarvestRecords,
                                FarmActivities, IotDevices, Actuators, AutomationRules, IrrigationSchedules,
                                SensorData, Alerts, Dashboard, Reports, Files, AuditLogs, Trace, DeviceGateway...)
+  Repositories/                Truy cập dữ liệu: IRepository<T>, repository riêng (User, Farm, SensorData, HarvestRecord), Unit of Work
   Services/                    Nghiệp vụ, mỗi file một service (kèm interface): IrrigationEngine, SensorProcessingService,
                                ThresholdEvaluator, WeatherService, ReportService, TraceabilityService, FileService...
   BackgroundJobs/              Bộ lập lịch tưới, giám sát thiết bị, gửi thông báo

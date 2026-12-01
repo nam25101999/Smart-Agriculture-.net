@@ -2,6 +2,8 @@ using SmartFarm.Api.Data;
 using SmartFarm.Api.Entities;
 using Microsoft.EntityFrameworkCore;
 
+using SmartFarm.Api.Repositories;
+
 namespace SmartFarm.Api.Services;
 
 /// <summary>
@@ -21,7 +23,7 @@ public interface IActuatorControlService
     Task PublishAsync(IEnumerable<Actuator> actuators, CancellationToken ct = default);
 }
 
-public class ActuatorControlService(AppDbContext db, IRealtimeNotifier notifier) : IActuatorControlService
+public class ActuatorControlService(IUnitOfWork uow, IRealtimeNotifier notifier) : IActuatorControlService
 {
     public bool Apply(Actuator actuator, bool turnOn, CommandSource source, string? triggeredBy, string? reason,
         int? durationMinutes, DateTime utcNow)
@@ -31,7 +33,7 @@ public class ActuatorControlService(AppDbContext db, IRealtimeNotifier notifier)
         actuator.LastTriggeredAt = utcNow;
         actuator.AutoOffAt = turnOn && durationMinutes is > 0 ? utcNow.AddMinutes(durationMinutes.Value) : null;
 
-        db.ActuatorLogs.Add(new ActuatorLog
+        uow.ActuatorLogs.Add(new ActuatorLog
         {
             ActuatorId = actuator.Id,
             TurnedOn = turnOn,
@@ -47,7 +49,7 @@ public class ActuatorControlService(AppDbContext db, IRealtimeNotifier notifier)
         string? reason, int? durationMinutes, CancellationToken ct = default)
     {
         var changed = Apply(actuator, turnOn, source, triggeredBy, reason, durationMinutes, DateTime.UtcNow);
-        await db.SaveChangesAsync(ct);
+        await uow.SaveChangesAsync(ct);
         await PublishAsync([actuator], ct);
         return changed;
     }
@@ -57,7 +59,7 @@ public class ActuatorControlService(AppDbContext db, IRealtimeNotifier notifier)
         var list = actuators.ToList();
         if (list.Count == 0) return;
         var ids = list.Select(a => a.Id).ToList();
-        var farmByActuator = await db.Actuators.Where(a => ids.Contains(a.Id))
+        var farmByActuator = await uow.Actuators.Query().Where(a => ids.Contains(a.Id))
             .Select(a => new { a.Id, a.IotDevice!.Zone!.FarmId })
             .ToDictionaryAsync(x => x.Id, x => x.FarmId, ct);
 

@@ -4,6 +4,8 @@ using SmartFarm.Api.DTOs;
 using SmartFarm.Api.Entities;
 using Microsoft.EntityFrameworkCore;
 
+using SmartFarm.Api.Repositories;
+
 namespace SmartFarm.Api.Services;
 
 public interface IAutomationRuleService
@@ -16,12 +18,12 @@ public interface IAutomationRuleService
     Task DeleteAsync(int id, CancellationToken ct = default);
 }
 
-public class AutomationRuleService(AppDbContext db, IAccessService access) : IAutomationRuleService
+public class AutomationRuleService(IUnitOfWork uow, IAccessService access) : IAutomationRuleService
 {
     private IQueryable<AutomationRule> Scoped()
     {
         var zoneIds = access.Zones().Select(z => z.Id);
-        return db.AutomationRules.Where(r => zoneIds.Contains(r.ZoneId));
+        return uow.AutomationRules.Query().Where(r => zoneIds.Contains(r.ZoneId));
     }
 
     public async Task<PagedResult<AutomationRule>> GetPagedAsync(AutomationRuleQuery q, CancellationToken ct = default)
@@ -41,8 +43,8 @@ public class AutomationRuleService(AppDbContext db, IAccessService access) : IAu
         await ValidateAsync(dto, ct);
         var rule = new AutomationRule { CreatedAt = DateTime.UtcNow };
         Map(dto, rule);
-        db.AutomationRules.Add(rule);
-        await db.SaveChangesAsync(ct);
+        uow.AutomationRules.Add(rule);
+        await uow.SaveChangesAsync(ct);
         return rule;
     }
 
@@ -51,7 +53,7 @@ public class AutomationRuleService(AppDbContext db, IAccessService access) : IAu
         var rule = await GetByIdAsync(id, ct);
         await ValidateAsync(dto, ct);
         Map(dto, rule);
-        await db.SaveChangesAsync(ct);
+        await uow.SaveChangesAsync(ct);
         return rule;
     }
 
@@ -59,21 +61,21 @@ public class AutomationRuleService(AppDbContext db, IAccessService access) : IAu
     {
         var rule = await GetByIdAsync(id, ct);
         rule.IsEnabled = enabled;
-        await db.SaveChangesAsync(ct);
+        await uow.SaveChangesAsync(ct);
         return rule;
     }
 
     public async Task DeleteAsync(int id, CancellationToken ct = default)
     {
-        db.AutomationRules.Remove(await GetByIdAsync(id, ct));
-        await db.SaveChangesAsync(ct);
+        uow.AutomationRules.Remove(await GetByIdAsync(id, ct));
+        await uow.SaveChangesAsync(ct);
     }
 
     private async Task ValidateAsync(CreateAutomationRuleDto dto, CancellationToken ct)
     {
         await access.GetZoneAsync(dto.ZoneId, ct);
         var actuator = await access.GetActuatorAsync(dto.ActuatorId, ct);
-        var actuatorZone = await db.IotDevices.Where(d => d.Id == actuator.IotDeviceId).Select(d => d.ZoneId).FirstAsync(ct);
+        var actuatorZone = await uow.IotDevices.Query().Where(d => d.Id == actuator.IotDeviceId).Select(d => d.ZoneId).FirstAsync(ct);
         if (actuatorZone != dto.ZoneId)
             throw new BadRequestException("Thiết bị chấp hành phải thuộc cùng khu vực với luật");
 

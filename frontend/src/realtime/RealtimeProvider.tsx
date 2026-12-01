@@ -1,27 +1,24 @@
-import { HubConnectionBuilder, HubConnectionState, LogLevel, type HubConnection } from '@microsoft/signalr';
+import { HubConnectionBuilder, HubConnectionState, LogLevel } from '@microsoft/signalr';
+import { notifications } from '@mantine/notifications';
 import { useQueryClient } from '@tanstack/react-query';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { getSession } from '../api/client';
 import type { Alert } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
-import { useToast } from '../components/Toast';
+import { severityColor } from '../lib/format';
 
-type Status = 'connecting' | 'connected' | 'disconnected';
-const RealtimeContext = createContext<Status>('disconnected');
+export type RealtimeStatus = 'connecting' | 'connected' | 'disconnected';
+const RealtimeContext = createContext<RealtimeStatus>('disconnected');
 
-/**
- * Kết nối SignalR /hubs/farm. Mỗi sự kiện làm mới các truy vấn liên quan,
- * nên mọi màn hình đang mở tự cập nhật mà không cần F5.
- */
+/** Kết nối SignalR /hubs/farm: mỗi sự kiện làm mới dữ liệu liên quan trên mọi màn hình đang mở */
 export function RealtimeProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const qc = useQueryClient();
-  const toast = useToast();
-  const [status, setStatus] = useState<Status>('disconnected');
+  const [status, setStatus] = useState<RealtimeStatus>('disconnected');
 
   useEffect(() => {
     if (!user) return;
-    const conn: HubConnection = new HubConnectionBuilder()
+    const conn = new HubConnectionBuilder()
       .withUrl('/hubs/farm', { accessTokenFactory: () => getSession()?.token ?? '' })
       .withAutomaticReconnect()
       .configureLogging(LogLevel.Warning)
@@ -30,11 +27,16 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
     const refresh = (...keys: string[]) => keys.forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
     conn.on('sensorData', () => refresh('zone-conditions', 'farm-summary', 'sensor-stats'));
     conn.on('actuatorChanged', () => refresh('actuators', 'overview', 'zone-conditions'));
-    conn.on('deviceStatusChanged', () => refresh('overview', 'farm-summary'));
+    conn.on('deviceStatusChanged', () => refresh('devices', 'overview', 'farm-summary'));
     conn.on('irrigationStarted', () => refresh('irrigation-logs', 'actuators', 'overview'));
     conn.on('alertCreated', (alert: Alert) => {
       refresh('alerts', 'overview', 'farm-summary', 'zone-conditions');
-      toast.show(alert?.title ?? 'Có cảnh báo mới', alert?.severity === 'Critical' ? 'error' : 'warning');
+      notifications.show({
+        color: severityColor[alert?.severity] ?? 'orange',
+        title: alert?.title ?? 'Cảnh báo mới',
+        message: alert?.message,
+        autoClose: alert?.severity === 'Critical' ? false : 8000,
+      });
     });
     conn.onreconnecting(() => setStatus('connecting'));
     conn.onreconnected(() => setStatus('connected'));
@@ -42,15 +44,12 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
 
     let cancelled = false;
     setStatus('connecting');
-    conn.start()
-      .then(() => !cancelled && setStatus('connected'))
-      .catch(() => !cancelled && setStatus('disconnected'));
-
+    conn.start().then(() => !cancelled && setStatus('connected')).catch(() => !cancelled && setStatus('disconnected'));
     return () => {
       cancelled = true;
       if (conn.state !== HubConnectionState.Disconnected) void conn.stop();
     };
-  }, [user, qc, toast]);
+  }, [user, qc]);
 
   return <RealtimeContext.Provider value={status}>{children}</RealtimeContext.Provider>;
 }

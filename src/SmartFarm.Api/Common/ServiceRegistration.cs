@@ -1,3 +1,4 @@
+using SmartFarm.Api.Repositories;
 using SmartFarm.Api.Services;
 
 namespace SmartFarm.Api.Common;
@@ -7,6 +8,9 @@ public static class ServiceRegistration
     /// <summary>Đăng ký toàn bộ service nghiệp vụ (dùng chung cho API và test)</summary>
     public static IServiceCollection AddSmartFarmServices(this IServiceCollection services)
     {
+        // Truy cập dữ liệu: Repository + Unit of Work (một phiên CSDL cho mỗi request)
+        services.AddScoped<IUnitOfWork, UnitOfWork>();
+
         services.AddScoped<IAuditContext, AuditContext>();
         services.AddScoped<IAuditLogService, AuditLogService>();
         services.AddScoped<IAccessService, AccessService>();

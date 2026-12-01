@@ -1,125 +1,112 @@
+import { BarChart } from '@mantine/charts';
+import { Badge, Button, Card, Grid, Group, Select, SimpleGrid, Stack, Table, Text } from '@mantine/core';
+import { IconFileSpreadsheet, IconFileTypePdf } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { api, saveBlob } from '../api/client';
-import type { Farm, Paged, ProductionReport } from '../api/types';
-import { useToast } from '../components/Toast';
-import { Card, Empty, ErrorBox, Loading, PageHeader, Stat } from '../components/ui';
-import { fmtMoney, fmtMoneyShort, fmtNumber, seasonStatusLabel } from '../utils/format';
+import type { ProductionReport } from '../api/types';
+import { EmptyState, PageHeader, QueryView, StatCard } from '../components/ui';
+import { fmtMoney, fmtMoneyShort, fmtNumber, seasonStatusColor, seasonStatusLabel } from '../lib/format';
+import { notifyError } from '../lib/notify';
+import { toOptions, useFarms } from '../lib/queries';
 
 export default function ReportsPage() {
-  const toast = useToast();
   const now = new Date();
-  const [year, setYear] = useState(now.getFullYear());
-  const [month, setMonth] = useState<number | ''>('');
-  const [farmId, setFarmId] = useState<number | ''>('');
+  const [year, setYear] = useState(String(now.getFullYear()));
+  const [month, setMonth] = useState<string | null>(null);
+  const [farmId, setFarmId] = useState<string | null>(null);
   const [busy, setBusy] = useState<'' | 'excel' | 'pdf'>('');
-  const params = { year, month: month || undefined, farmId: farmId || undefined };
-
-  const farms = useQuery({ queryKey: ['farms'], queryFn: () => api.get<Paged<Farm>>('/api/farms', { pageSize: 200 }) });
+  const farms = useFarms();
+  const params = { year, month: month ?? undefined, farmId: farmId ?? undefined };
   const q = useQuery({ queryKey: ['report', year, month, farmId], queryFn: () => api.get<ProductionReport>('/api/reports/production', params) });
 
   async function download(kind: 'excel' | 'pdf') {
     setBusy(kind);
     try {
-      const blob = await api.blob(`/api/reports/production/${kind}`, params);
-      saveBlob(blob, `bao-cao-${year}${month ? `-${String(month).padStart(2, '0')}` : ''}.${kind === 'excel' ? 'xlsx' : 'pdf'}`);
-    } catch (e) {
-      toast.show((e as Error).message, 'error');
-    } finally {
-      setBusy('');
-    }
+      saveBlob(await api.blob(`/api/reports/production/${kind}`, params),
+        `bao-cao-${year}${month ? `-${month.padStart(2, '0')}` : ''}.${kind === 'excel' ? 'xlsx' : 'pdf'}`);
+    } catch (e) { notifyError(e); } finally { setBusy(''); }
   }
-
-  const r = q.data;
-  const chart = r?.byMonth.map((m) => ({ name: `T${m.month}`, 'Doanh thu': m.revenue, 'Chi phí': m.cost, 'Lợi nhuận': m.profit })) ?? [];
 
   return (
     <>
-      <PageHeader title="Báo cáo sản xuất" actions={
-        <>
-          <button className="btn" onClick={() => download('excel')} disabled={!!busy}>{busy === 'excel' ? 'Đang tạo…' : '⬇ Excel'}</button>
-          <button className="btn btn-primary" onClick={() => download('pdf')} disabled={!!busy}>{busy === 'pdf' ? 'Đang tạo…' : '⬇ PDF'}</button>
-        </>
-      } />
-      <div className="toolbar">
-        <select value={year} onChange={(e) => setYear(Number(e.target.value))} aria-label="Năm">
-          {Array.from({ length: 6 }, (_, i) => now.getFullYear() - i).map((y) => <option key={y} value={y}>Năm {y}</option>)}
-        </select>
-        <select value={month} onChange={(e) => setMonth(e.target.value ? Number(e.target.value) : '')} aria-label="Tháng">
-          <option value="">Cả năm</option>
-          {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => <option key={m} value={m}>Tháng {m}</option>)}
-        </select>
-        <select value={farmId} onChange={(e) => setFarmId(e.target.value ? Number(e.target.value) : '')} aria-label="Nông trại">
-          <option value="">Tất cả nông trại</option>
-          {farms.data?.items.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
-        </select>
-      </div>
-
-      {q.isPending ? <Loading /> : q.isError ? <ErrorBox error={q.error} /> : r && (
-        <>
-          <div className="stats">
-            <Stat label="Sản lượng" value={`${fmtNumber(r.totals.harvestKg, 1)} kg`} hint={`${r.totals.harvestCount} lần thu hoạch`} />
-            <Stat label="Doanh thu" value={fmtMoneyShort(r.totals.revenue)} />
-            <Stat label="Chi phí" value={fmtMoneyShort(r.totals.cost)} hint={`${r.totals.activityCount} công việc`} />
-            <Stat label="Lợi nhuận" value={fmtMoneyShort(r.totals.profit)} tone={r.totals.profit < 0 ? 'bad' : 'good'}
-              hint={r.totals.profitMarginPercent != null ? `Tỷ suất ${fmtNumber(r.totals.profitMarginPercent, 1)}%` : undefined} />
-          </div>
-
-          {!month && (
-            <Card title="Theo tháng">
-              <div className="chart">
-                <ResponsiveContainer width="100%" height={280}>
-                  <BarChart data={chart} margin={{ top: 8, right: 8, left: 8, bottom: 0 }}>
-                    <CartesianGrid stroke="var(--line)" vertical={false} />
-                    <XAxis dataKey="name" tick={{ fontSize: 12, fill: 'var(--muted)' }} tickLine={false} axisLine={false} />
-                    <YAxis tickFormatter={fmtMoneyShort} tick={{ fontSize: 12, fill: 'var(--muted)' }} tickLine={false} axisLine={false} width={56} />
-                    <Tooltip formatter={(v) => fmtMoney(Number(v))} contentStyle={{ background: 'var(--card)', border: '1px solid var(--line)', borderRadius: 8 }} />
-                    <Legend wrapperStyle={{ fontSize: 13 }} />
-                    <Bar dataKey="Doanh thu" fill="var(--chart-1)" radius={[4, 4, 0, 0]} isAnimationActive={false} />
-                    <Bar dataKey="Chi phí" fill="var(--chart-4)" radius={[4, 4, 0, 0]} isAnimationActive={false} />
-                    <Bar dataKey="Lợi nhuận" fill="var(--chart-3)" radius={[4, 4, 0, 0]} isAnimationActive={false} />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            </Card>
-          )}
-
-          <div className="grid-2">
-            <Card title="Theo vụ mùa">
-              {r.bySeason.length === 0 ? <Empty>Không có số liệu trong kỳ</Empty> : (
-                <div className="table-wrap">
-                  <table className="table">
-                    <thead><tr><th>Vụ</th><th>Trạng thái</th><th className="num">Sản lượng</th><th className="num">Lợi nhuận</th></tr></thead>
-                    <tbody>
-                      {r.bySeason.map((s) => (
-                        <tr key={s.seasonId}>
-                          <td><div className="strong">{s.seasonCode}</div><div className="muted small">{s.cropName} · {s.zoneName}</div></td>
-                          <td>{seasonStatusLabel[s.status]}</td>
-                          <td className="num">{fmtNumber(s.harvestKg, 1)} kg</td>
-                          <td className={`num ${s.profit < 0 ? 'text-bad' : ''}`}>{fmtMoney(s.profit)}</td>
-                        </tr>
+      <PageHeader title="Báo cáo sản xuất" description="Sản lượng, doanh thu, chi phí và lợi nhuận theo tháng / năm"
+        actions={
+          <>
+            <Button variant="default" leftSection={<IconFileSpreadsheet size={16} color="var(--mantine-color-green-7)" />} loading={busy === 'excel'} onClick={() => download('excel')}>Excel</Button>
+            <Button leftSection={<IconFileTypePdf size={16} />} loading={busy === 'pdf'} onClick={() => download('pdf')}>PDF</Button>
+          </>
+        } />
+      <Group mb="lg" gap="sm">
+        <Select value={year} onChange={(v) => v && setYear(v)} w={130}
+          data={Array.from({ length: 6 }, (_, i) => String(now.getFullYear() - i)).map((y) => ({ value: y, label: `Năm ${y}` }))} />
+        <Select placeholder="Cả năm" clearable value={month} onChange={setMonth} w={140}
+          data={Array.from({ length: 12 }, (_, i) => ({ value: String(i + 1), label: `Tháng ${i + 1}` }))} />
+        <Select placeholder="Tất cả nông trại" clearable value={farmId} onChange={setFarmId} w={230}
+          data={toOptions(farms.data?.items, (f) => f.name, (f) => f.id)} />
+      </Group>
+      <QueryView query={q} loaderHeight={320}>
+        {(r) => (
+          <Stack gap="lg">
+            <SimpleGrid cols={{ base: 2, md: 4 }}>
+              <StatCard label="Sản lượng" value={`${fmtNumber(r.totals.harvestKg, 1)} kg`} hint={`${r.totals.harvestCount} lần thu hoạch`} />
+              <StatCard label="Doanh thu" value={fmtMoneyShort(r.totals.revenue)} color="grape" />
+              <StatCard label="Chi phí" value={fmtMoneyShort(r.totals.cost)} hint={`${r.totals.activityCount} công việc`} color="orange" />
+              <StatCard label="Lợi nhuận" value={fmtMoneyShort(r.totals.profit)} color={r.totals.profit < 0 ? 'red' : 'leaf'}
+                hint={r.totals.profitMarginPercent != null ? `Tỷ suất ${fmtNumber(r.totals.profitMarginPercent, 1)}%` : undefined} />
+            </SimpleGrid>
+            {!month && (
+              <Card>
+                <Text fw={600} mb="md">Theo tháng</Text>
+                <BarChart h={300} dataKey="m" withLegend legendProps={{ verticalAlign: 'bottom', height: 36 }}
+                  data={r.byMonth.map((x) => ({ m: `T${x.month}`, revenue: x.revenue, cost: x.cost, profit: x.profit }))}
+                  series={[{ name: 'revenue', label: 'Doanh thu', color: 'leaf.6' }, { name: 'cost', label: 'Chi phí', color: 'orange.5' }, { name: 'profit', label: 'Lợi nhuận', color: 'blue.6' }]}
+                  valueFormatter={fmtMoneyShort} gridAxis="y" tickLine="none" barProps={{ radius: [4, 4, 0, 0] }} />
+              </Card>
+            )}
+            <Grid gap="md">
+              <Grid.Col span={{ base: 12, lg: 8 }}>
+                <Card h="100%">
+                  <Text fw={600} mb="md">Theo vụ mùa</Text>
+                  {r.bySeason.length === 0 ? <EmptyState title="Không có số liệu trong kỳ" /> : (
+                    <Table.ScrollContainer minWidth={600}>
+                      <Table>
+                        <Table.Thead><Table.Tr><Table.Th>Vụ</Table.Th><Table.Th>Trạng thái</Table.Th><Table.Th ta="right">Sản lượng</Table.Th><Table.Th ta="right">Doanh thu</Table.Th><Table.Th ta="right">Lợi nhuận</Table.Th></Table.Tr></Table.Thead>
+                        <Table.Tbody>
+                          {r.bySeason.map((s) => (
+                            <Table.Tr key={s.seasonId}>
+                              <Table.Td><Text fw={600} fz="sm">{s.seasonCode}</Text><Text fz="xs" c="dimmed">{s.cropName} · {s.zoneName}</Text></Table.Td>
+                              <Table.Td><Badge color={seasonStatusColor[s.status]}>{seasonStatusLabel[s.status]}</Badge></Table.Td>
+                              <Table.Td ta="right" className="tabular">{fmtNumber(s.harvestKg, 1)} kg</Table.Td>
+                              <Table.Td ta="right" className="tabular">{fmtMoney(s.revenue)}</Table.Td>
+                              <Table.Td ta="right" className="tabular" c={s.profit < 0 ? 'red' : undefined} fw={600}>{fmtMoney(s.profit)}</Table.Td>
+                            </Table.Tr>
+                          ))}
+                        </Table.Tbody>
+                      </Table>
+                    </Table.ScrollContainer>
+                  )}
+                </Card>
+              </Grid.Col>
+              <Grid.Col span={{ base: 12, lg: 4 }}>
+                <Card h="100%">
+                  <Text fw={600} mb="md">Chi phí theo công việc</Text>
+                  {r.costByActivity.length === 0 ? <EmptyState title="Không có chi phí trong kỳ" /> : (
+                    <Stack gap="xs">
+                      {r.costByActivity.map((c) => (
+                        <Group key={c.activityType} justify="space-between" wrap="nowrap">
+                          <Text fz="sm">{c.label} <Text span c="dimmed" fz="xs">× {c.count}</Text></Text>
+                          <Text fz="sm" fw={600} className="tabular">{fmtMoney(c.cost)}</Text>
+                        </Group>
                       ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </Card>
-            <Card title="Chi phí theo công việc">
-              {r.costByActivity.length === 0 ? <Empty>Không có chi phí trong kỳ</Empty> : (
-                <ul className="list compact">
-                  {r.costByActivity.map((c) => (
-                    <li key={c.activityType} className="list-item">
-                      <span className="grow">{c.label} <span className="muted small">× {c.count}</span></span>
-                      <span className="strong">{fmtMoney(c.cost)}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </Card>
-          </div>
-        </>
-      )}
+                    </Stack>
+                  )}
+                </Card>
+              </Grid.Col>
+            </Grid>
+          </Stack>
+        )}
+      </QueryView>
     </>
   );
 }

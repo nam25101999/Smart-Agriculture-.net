@@ -8,6 +8,8 @@ using SmartFarm.Api.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
+using SmartFarm.Api.Repositories;
+
 namespace SmartFarm.Api.Services;
 
 public interface INotificationDispatcher
@@ -20,20 +22,20 @@ public interface INotificationDispatcher
 }
 
 public class NotificationDispatcher(
-    AppDbContext db,
+    IUnitOfWork uow,
     IEmailSender email,
     ITelegramSender telegram,
     ILogger<NotificationDispatcher> logger) : INotificationDispatcher
 {
     public async Task DispatchAlertAsync(int alertId, CancellationToken ct = default)
     {
-        var alert = await db.Alerts.AsNoTracking()
+        var alert = await uow.Alerts.QueryNoTracking()
             .Include(a => a.Zone).ThenInclude(z => z!.Farm)
             .FirstOrDefaultAsync(a => a.Id == alertId, ct);
         if (alert?.Zone?.Farm == null || alert.IsResolved) return;
 
         var farm = alert.Zone.Farm;
-        var recipients = await db.Users.AsNoTracking()
+        var recipients = await uow.Users.QueryNoTracking()
             .Where(u => u.IsActive && u.NotifyMinSeverity <= alert.Severity &&
                         (u.Id == farm.UserId ||
                          (alert.Severity == AlertSeverity.Critical && (u.Role == Roles.Admin || u.Role == Roles.Manager))))
@@ -54,12 +56,12 @@ public class NotificationDispatcher(
                 await TrySendAsync(alert.Id, u.Id, NotificationChannel.Telegram,
                     () => telegram.SendAsync(u.TelegramChatId!, text, ct));
         }
-        await db.SaveChangesAsync(ct);
+        await uow.SaveChangesAsync(ct);
     }
 
     public async Task<List<string>> SendTestAsync(int userId, CancellationToken ct = default)
     {
-        var u = await db.Users.AsNoTracking().FirstAsync(x => x.Id == userId, ct);
+        var u = await uow.Users.QueryNoTracking().FirstAsync(x => x.Id == userId, ct);
         var results = new List<string>();
 
         if (!email.IsEnabled) results.Add("Email: máy chủ chưa cấu hình SMTP");
@@ -72,7 +74,7 @@ public class NotificationDispatcher(
         else results.Add("Telegram: " + await TrySendAsync(null, u.Id, NotificationChannel.Telegram,
             () => telegram.SendAsync(u.TelegramChatId!, "✅ Smart Farm: cấu hình Telegram hoạt động tốt.", ct)));
 
-        await db.SaveChangesAsync(ct);
+        await uow.SaveChangesAsync(ct);
         return results;
     }
 
@@ -89,7 +91,7 @@ public class NotificationDispatcher(
             log.Error = ex.Message.Length > 500 ? ex.Message[..500] : ex.Message;
             logger.LogWarning(ex, "Failed to send {Channel} notification to user {UserId}", channel, userId);
         }
-        db.NotificationLogs.Add(log);
+        uow.NotificationLogs.Add(log);
         return log.Success ? "đã gửi" : "lỗi - " + log.Error;
     }
 

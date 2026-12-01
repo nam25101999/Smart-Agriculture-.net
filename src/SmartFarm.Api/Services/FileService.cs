@@ -5,6 +5,8 @@ using SmartFarm.Api.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
+using SmartFarm.Api.Repositories;
+
 namespace SmartFarm.Api.Services;
 
 /// <summary>Tải lên / quản lý file dùng chung cho ảnh và tài liệu</summary>
@@ -27,7 +29,7 @@ public interface IFileService
 }
 
 public class FileService(
-    AppDbContext db,
+    IUnitOfWork uow,
     IAccessService access,
     ICurrentUser currentUser,
     IFileStorage storage,
@@ -40,7 +42,7 @@ public class FileService(
     {
         await EnsureAccessAsync(ownerType, ownerId, write: true, ct);
 
-        var count = await db.FileAttachments.CountAsync(f => f.OwnerType == ownerType && f.OwnerId == ownerId, ct);
+        var count = await uow.FileAttachments.CountAsync(f => f.OwnerType == ownerType && f.OwnerId == ownerId, ct);
         if (count >= _options.MaxFilesPerOwner)
             throw new BadRequestException($"Mỗi đối tượng chỉ được tối đa {_options.MaxFilesPerOwner} file");
 
@@ -82,10 +84,10 @@ public class FileService(
             Caption = string.IsNullOrWhiteSpace(caption) ? null : caption.Trim(),
             UploadedByUserId = currentUser.UserId
         };
-        db.FileAttachments.Add(file);
+        uow.FileAttachments.Add(file);
         try
         {
-            await db.SaveChangesAsync(ct);
+            await uow.SaveChangesAsync(ct);
         }
         catch
         {
@@ -99,7 +101,7 @@ public class FileService(
         CancellationToken ct = default)
     {
         await EnsureAccessAsync(ownerType, ownerId, write: false, ct);
-        var query = db.FileAttachments.AsNoTracking().Where(f => f.OwnerType == ownerType && f.OwnerId == ownerId);
+        var query = uow.FileAttachments.QueryNoTracking().Where(f => f.OwnerType == ownerType && f.OwnerId == ownerId);
         if (kind.HasValue) query = query.Where(f => f.Kind == kind);
         var files = await query.OrderByDescending(f => f.CreatedAt).ThenByDescending(f => f.Id).ToListAsync(ct);
         return files.Select(ToDto).ToList();
@@ -120,28 +122,28 @@ public class FileService(
     {
         var file = await FindAsync(id, write: true, ct);
         file.Caption = string.IsNullOrWhiteSpace(caption) ? null : caption.Trim();
-        await db.SaveChangesAsync(ct);
+        await uow.SaveChangesAsync(ct);
         return ToDto(file);
     }
 
     public async Task DeleteAsync(int id, CancellationToken ct = default)
     {
         var file = await FindAsync(id, write: true, ct);
-        db.FileAttachments.Remove(file);
-        await db.SaveChangesAsync(ct);
+        uow.FileAttachments.Remove(file);
+        await uow.SaveChangesAsync(ct);
         await storage.DeleteAsync(file.StorageKey, ct);
     }
 
     public async Task PurgeOwnersAsync(FileOwnerType ownerType, IReadOnlyCollection<int> ownerIds, CancellationToken ct = default)
     {
         if (ownerIds.Count == 0) return;
-        var files = await db.FileAttachments
+        var files = await uow.FileAttachments.Query()
             .Where(f => f.OwnerType == ownerType && ownerIds.Contains(f.OwnerId))
             .ToListAsync(ct);
         if (files.Count == 0) return;
 
-        db.FileAttachments.RemoveRange(files);
-        await db.SaveChangesAsync(ct);
+        uow.FileAttachments.RemoveRange(files);
+        await uow.SaveChangesAsync(ct);
         foreach (var file in files)
             await storage.DeleteAsync(file.StorageKey, ct);
     }
@@ -150,7 +152,7 @@ public class FileService(
 
     private async Task<FileAttachment> FindAsync(int id, bool write, CancellationToken ct)
     {
-        var file = await db.FileAttachments.FirstOrDefaultAsync(f => f.Id == id, ct)
+        var file = await uow.FileAttachments.Query().FirstOrDefaultAsync(f => f.Id == id, ct)
                    ?? throw new NotFoundException($"Không tìm thấy file #{id}");
         try
         {
@@ -181,27 +183,27 @@ public class FileService(
             case FileOwnerType.FarmActivity:
             {
                 var seasonIds = access.Seasons().Select(s => s.Id);
-                if (!await db.FarmActivities.AnyAsync(a => a.Id == ownerId && seasonIds.Contains(a.PlantingSeasonId), ct))
+                if (!await uow.FarmActivities.AnyAsync(a => a.Id == ownerId && seasonIds.Contains(a.PlantingSeasonId), ct))
                     throw new NotFoundException($"Không tìm thấy nhật ký canh tác #{ownerId}");
                 break;
             }
             case FileOwnerType.HarvestRecord:
             {
                 var seasonIds = access.Seasons().Select(s => s.Id);
-                if (!await db.HarvestRecords.AnyAsync(h => h.Id == ownerId && seasonIds.Contains(h.PlantingSeasonId), ct))
+                if (!await uow.HarvestRecords.AnyAsync(h => h.Id == ownerId && seasonIds.Contains(h.PlantingSeasonId), ct))
                     throw new NotFoundException($"Không tìm thấy bản ghi thu hoạch #{ownerId}");
                 break;
             }
             case FileOwnerType.Crop:
                 // Danh mục cây trồng: ai cũng xem được, chỉ Admin/Manager được sửa
-                if (!await db.Crops.AnyAsync(c => c.Id == ownerId, ct))
+                if (!await uow.Crops.AnyAsync(c => c.Id == ownerId, ct))
                     throw new NotFoundException($"Không tìm thấy cây trồng #{ownerId}");
                 if (write && !currentUser.CanAccessAllFarms) throw new ForbiddenException();
                 break;
             case FileOwnerType.User:
                 // File cá nhân: chính chủ hoặc Admin được sửa; Admin/Manager được xem của mọi người
                 var allowed = currentUser.UserId == ownerId || (write ? currentUser.IsAdmin : currentUser.CanAccessAllFarms);
-                if (!allowed || !await db.Users.AnyAsync(u => u.Id == ownerId, ct))
+                if (!allowed || !await uow.Users.AnyAsync(u => u.Id == ownerId, ct))
                     throw new NotFoundException($"Không tìm thấy người dùng #{ownerId}");
                 break;
             default:
