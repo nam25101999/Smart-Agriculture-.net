@@ -4,7 +4,9 @@ import {
   type StyleProp, type TextStyle, type ViewStyle,
 } from 'react-native';
 import { ApiError } from '../api/client';
+import { useI18n } from '../i18n';
 import { useTheme, type Theme } from '../theme';
+import { getFormatLang } from '../utils/format';
 
 export function Screen({ children, refreshing, onRefresh }: { children: ReactNode; refreshing?: boolean; onRefresh?: () => void }) {
   const t = useTheme();
@@ -139,10 +141,34 @@ export function Empty({ children }: { children: ReactNode }) {
 
 export function ErrorText({ error }: { error: unknown }) {
   const t = useTheme();
-  const msg = error instanceof ApiError || error instanceof Error ? error.message : 'Đã có lỗi xảy ra';
+  const fallback = getFormatLang() === 'en' ? 'An error occurred' : 'Đã có lỗi xảy ra';
+  const msg = error instanceof ApiError || error instanceof Error ? error.message : fallback;
   return (
     <View style={{ backgroundColor: t.badSoft, borderRadius: 8, padding: 12 }}>
       <Text style={{ color: t.bad }}>{msg}</Text>
+    </View>
+  );
+}
+
+export function LangSwitch() {
+  const t = useTheme();
+  const { lang, setLang } = useI18n();
+  return (
+    <View style={{ flexDirection: 'row', backgroundColor: t.card2, borderRadius: 8, padding: 2, borderWidth: 1, borderColor: t.line }}>
+      {(['vi', 'en'] as const).map((code) => (
+        <Pressable
+          key={code}
+          onPress={() => setLang(code)}
+          style={{
+            paddingHorizontal: 10, paddingVertical: 4, borderRadius: 6,
+            backgroundColor: lang === code ? t.card : 'transparent',
+          }}
+        >
+          <Text style={{ fontSize: 12, fontWeight: lang === code ? '700' : '500', color: lang === code ? t.primary : t.muted }}>
+            {code.toUpperCase()}
+          </Text>
+        </Pressable>
+      ))}
     </View>
   );
 }

@@ -91,7 +91,44 @@ public class FarmSummaryDto
     public int UnresolvedAlertCount { get; set; }
     public decimal TotalHarvestKg { get; set; }
     public decimal TotalRevenue { get; set; }
+    public bool CanViewFinance { get; set; } = true;
     public List<ZoneConditionsDto> Zones { get; set; } = [];
+}
+
+/// <summary>Thông tin thành viên được chia sẻ quyền quản lý / vận hành nông trại</summary>
+public class FarmMemberDto
+{
+    public int UserId { get; set; }
+    public string FullName { get; set; } = string.Empty;
+    public string Email { get; set; } = string.Empty;
+    public string SystemRole { get; set; } = string.Empty;
+    public FarmRole Role { get; set; }
+    public bool IsPrimaryOwner { get; set; }
+    public DateTime AddedAt { get; set; }
+}
+
+/// <summary>Thêm thành viên vào nông trại (theo Email hoặc UserId)</summary>
+public class AddFarmMemberDto : IValidatableObject
+{
+    [EmailAddress(ErrorMessage = "Email không đúng định dạng")]
+    [MaxLength(150)]
+    public string? Email { get; set; }
+
+    public int? UserId { get; set; }
+
+    public FarmRole Role { get; set; } = FarmRole.Worker;
+
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        if (string.IsNullOrWhiteSpace(Email) && !UserId.HasValue)
+            yield return new ValidationResult("Vui lòng nhập email hoặc chọn người dùng", [nameof(Email)]);
+    }
+}
+
+/// <summary>Cập nhật vai trò thành viên trong nông trại</summary>
+public class UpdateFarmMemberDto
+{
+    public FarmRole Role { get; set; }
 }
 
 /// <summary>Điều kiện môi trường hiện tại của khu vực so với ngưỡng tối ưu của cây trồng</summary>

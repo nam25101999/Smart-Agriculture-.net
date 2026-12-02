@@ -41,6 +41,8 @@ public class ActuatorService(
     public async Task<Actuator> CreateAsync(CreateActuatorDto dto, CancellationToken ct = default)
     {
         var device = await access.GetDeviceAsync(dto.IotDeviceId, ct);
+        var farmId = await uow.Zones.QueryNoTracking().Where(z => z.Id == device.ZoneId).Select(z => z.FarmId).FirstAsync(ct);
+        await access.EnsureCanManageFarmAsync(farmId, ct);
         if (device.DeviceType == DeviceType.SensorStation)
             throw new BadRequestException("Thiết bị chấp hành phải gắn vào bộ điều khiển (ActuatorController) hoặc Gateway");
         await EnsurePinFreeAsync(device.Id, dto.ChannelPin, null, ct);
@@ -62,6 +64,8 @@ public class ActuatorService(
     public async Task<Actuator> UpdateAsync(int id, UpdateActuatorDto dto, CancellationToken ct = default)
     {
         var actuator = await access.GetActuatorAsync(id, ct);
+        var farmId = await uow.IotDevices.QueryNoTracking().Where(d => d.Id == actuator.IotDeviceId).Select(d => d.Zone!.FarmId).FirstAsync(ct);
+        await access.EnsureCanManageFarmAsync(farmId, ct);
         await EnsurePinFreeAsync(actuator.IotDeviceId, dto.ChannelPin, id, ct);
         actuator.Name = dto.Name.Trim();
         actuator.ActuatorType = dto.ActuatorType;
@@ -74,8 +78,10 @@ public class ActuatorService(
     public async Task<Actuator> ControlAsync(int id, ControlActuatorDto dto, CancellationToken ct = default)
     {
         var actuator = await access.GetActuatorAsync(id, ct);
-        var deviceStatus = await uow.IotDevices.Query().Where(d => d.Id == actuator.IotDeviceId).Select(d => d.Status).FirstAsync(ct);
-        if (dto.TurnOn && deviceStatus == DeviceStatus.Maintenance)
+        var info = await uow.IotDevices.QueryNoTracking().Where(d => d.Id == actuator.IotDeviceId)
+            .Select(d => new { d.Status, d.Zone!.FarmId }).FirstAsync(ct);
+        await access.EnsureCanOperateFarmAsync(info.FarmId, ct);
+        if (dto.TurnOn && info.Status == DeviceStatus.Maintenance)
             throw new BadRequestException("Bộ điều khiển đang bảo trì, không thể bật thiết bị");
 
         await control.SetStateAsync(actuator, dto.TurnOn, CommandSource.Manual, currentUser.Name,
@@ -99,6 +105,8 @@ public class ActuatorService(
     public async Task DeleteAsync(int id, CancellationToken ct = default)
     {
         var actuator = await access.GetActuatorAsync(id, ct);
+        var farmId = await uow.IotDevices.QueryNoTracking().Where(d => d.Id == actuator.IotDeviceId).Select(d => d.Zone!.FarmId).FirstAsync(ct);
+        await access.EnsureCanManageFarmAsync(farmId, ct);
         uow.AutomationRules.RemoveRange(await uow.AutomationRules.Query().Where(r => r.ActuatorId == id).ToListAsync(ct));
         uow.Actuators.Remove(actuator);
         await uow.SaveChangesAsync(ct);

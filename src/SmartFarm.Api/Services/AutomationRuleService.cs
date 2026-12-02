@@ -60,6 +60,8 @@ public class AutomationRuleService(IUnitOfWork uow, IAccessService access) : IAu
     public async Task<AutomationRule> SetEnabledAsync(int id, bool enabled, CancellationToken ct = default)
     {
         var rule = await GetByIdAsync(id, ct);
+        var farmId = await uow.Zones.QueryNoTracking().Where(z => z.Id == rule.ZoneId).Select(z => z.FarmId).FirstAsync(ct);
+        await access.EnsureCanOperateFarmAsync(farmId, ct);
         rule.IsEnabled = enabled;
         await uow.SaveChangesAsync(ct);
         return rule;
@@ -67,13 +69,17 @@ public class AutomationRuleService(IUnitOfWork uow, IAccessService access) : IAu
 
     public async Task DeleteAsync(int id, CancellationToken ct = default)
     {
-        uow.AutomationRules.Remove(await GetByIdAsync(id, ct));
+        var rule = await GetByIdAsync(id, ct);
+        var farmId = await uow.Zones.QueryNoTracking().Where(z => z.Id == rule.ZoneId).Select(z => z.FarmId).FirstAsync(ct);
+        await access.EnsureCanOperateFarmAsync(farmId, ct);
+        uow.AutomationRules.Remove(rule);
         await uow.SaveChangesAsync(ct);
     }
 
     private async Task ValidateAsync(CreateAutomationRuleDto dto, CancellationToken ct)
     {
-        await access.GetZoneAsync(dto.ZoneId, ct);
+        var zone = await access.GetZoneAsync(dto.ZoneId, ct);
+        await access.EnsureCanOperateFarmAsync(zone.FarmId, ct);
         var actuator = await access.GetActuatorAsync(dto.ActuatorId, ct);
         var actuatorZone = await uow.IotDevices.Query().Where(d => d.Id == actuator.IotDeviceId).Select(d => d.ZoneId).FirstAsync(ct);
         if (actuatorZone != dto.ZoneId)

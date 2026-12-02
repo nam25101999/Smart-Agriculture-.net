@@ -47,7 +47,8 @@ public class IrrigationScheduleService(
 
     public async Task<IrrigationSchedule> CreateAsync(CreateIrrigationScheduleDto dto, CancellationToken ct = default)
     {
-        await access.GetZoneAsync(dto.ZoneId, ct);
+        var zone = await access.GetZoneAsync(dto.ZoneId, ct);
+        await access.EnsureCanOperateFarmAsync(zone.FarmId, ct);
         var schedule = new IrrigationSchedule { IsEnabled = true, CreatedAt = DateTime.UtcNow };
         Map(dto, schedule);
         uow.IrrigationSchedules.Add(schedule);
@@ -58,7 +59,13 @@ public class IrrigationScheduleService(
     public async Task<IrrigationSchedule> UpdateAsync(int id, UpdateIrrigationScheduleDto dto, CancellationToken ct = default)
     {
         var schedule = await GetByIdAsync(id, ct);
-        if (dto.ZoneId != schedule.ZoneId) await access.GetZoneAsync(dto.ZoneId, ct);
+        var currentFarmId = await uow.Zones.QueryNoTracking().Where(z => z.Id == schedule.ZoneId).Select(z => z.FarmId).FirstAsync(ct);
+        await access.EnsureCanOperateFarmAsync(currentFarmId, ct);
+        if (dto.ZoneId != schedule.ZoneId)
+        {
+            var target = await access.GetZoneAsync(dto.ZoneId, ct);
+            await access.EnsureCanOperateFarmAsync(target.FarmId, ct);
+        }
         Map(dto, schedule);
         schedule.IsEnabled = dto.IsEnabled;
         await uow.SaveChangesAsync(ct);
@@ -68,6 +75,8 @@ public class IrrigationScheduleService(
     public async Task<IrrigationSchedule> SetEnabledAsync(int id, bool enabled, CancellationToken ct = default)
     {
         var schedule = await GetByIdAsync(id, ct);
+        var farmId = await uow.Zones.QueryNoTracking().Where(z => z.Id == schedule.ZoneId).Select(z => z.FarmId).FirstAsync(ct);
+        await access.EnsureCanOperateFarmAsync(farmId, ct);
         schedule.IsEnabled = enabled;
         await uow.SaveChangesAsync(ct);
         return schedule;
@@ -76,6 +85,8 @@ public class IrrigationScheduleService(
     public async Task DeleteAsync(int id, CancellationToken ct = default)
     {
         var schedule = await GetByIdAsync(id, ct);
+        var farmId = await uow.Zones.QueryNoTracking().Where(z => z.Id == schedule.ZoneId).Select(z => z.FarmId).FirstAsync(ct);
+        await access.EnsureCanOperateFarmAsync(farmId, ct);
         var logs = await uow.IrrigationLogs.Query().Where(l => l.IrrigationScheduleId == id).ToListAsync(ct);
         foreach (var l in logs) l.IrrigationScheduleId = null; // giữ lịch sử tưới
         uow.IrrigationSchedules.Remove(schedule);
@@ -85,6 +96,8 @@ public class IrrigationScheduleService(
     public async Task<IrrigationLog> RunNowAsync(int id, RunIrrigationDto dto, CancellationToken ct = default)
     {
         var schedule = await GetByIdAsync(id, ct);
+        var farmId = await uow.Zones.QueryNoTracking().Where(z => z.Id == schedule.ZoneId).Select(z => z.FarmId).FirstAsync(ct);
+        await access.EnsureCanOperateFarmAsync(farmId, ct);
         var duration = dto.DurationMinutes ?? schedule.DurationMinutes;
         return await engine.StartAsync(schedule.ZoneId, duration, CommandSource.Manual, schedule.Id,
             schedule.WaterVolumeLiters, currentUser.Name, DateTime.UtcNow, ct);
@@ -92,7 +105,8 @@ public class IrrigationScheduleService(
 
     public async Task<IrrigationLog> RunZoneAsync(int zoneId, int durationMinutes, CancellationToken ct = default)
     {
-        await access.GetZoneAsync(zoneId, ct);
+        var zone = await access.GetZoneAsync(zoneId, ct);
+        await access.EnsureCanOperateFarmAsync(zone.FarmId, ct);
         return await engine.StartAsync(zoneId, durationMinutes, CommandSource.Manual, null, null,
             currentUser.Name, DateTime.UtcNow, ct);
     }

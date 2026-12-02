@@ -61,6 +61,16 @@ public static class DataSeeder
         context.Farms.AddRange(farms);
         await context.SaveChangesAsync();
 
+        // Chia sẻ mẫu: Lê Minh Khoa làm nhân công (Worker) tại Nông trại Xanh Bình
+        context.FarmMembers.Add(new FarmMember
+        {
+            FarmId = farms[0].Id,
+            UserId = users[3].Id,
+            Role = FarmRole.Worker,
+            AddedByUserId = users[2].Id
+        });
+        await context.SaveChangesAsync();
+
         var zones = new List<Zone>
         {
             new() { FarmId = farms[0].Id, Name = "Khu nhà kính A1",   ZoneType = ZoneType.Greenhouse, AreaM2 = 1000, SoilType = "Đất thịt pha cát" },

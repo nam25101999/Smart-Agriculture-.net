@@ -1,12 +1,21 @@
 import { Badge, Group, Paper, SimpleGrid, Text } from '@mantine/core';
 import type { MetricStatus } from '../api/types';
-import { fmtNumber, metricLabel } from '../lib/format';
+import { useI18n } from '../i18n/I18nContext';
+import { fmtNumber, getLabels } from '../lib/format';
 
-const statusText = { Optimal: 'Tối ưu', Low: 'Thấp', High: 'Cao', Unknown: '' } as const;
 const statusColor = { Optimal: 'leaf', Low: 'blue', High: 'orange', Unknown: 'gray' } as const;
 
 export function MetricGrid({ metrics, compact }: { metrics: MetricStatus[]; compact?: boolean }) {
-  if (metrics.length === 0) return <Text c="dimmed" fz="sm">Chưa có số liệu cảm biến</Text>;
+  const { lang, t } = useI18n();
+  const { metricLabel } = getLabels(lang);
+  const statusText = {
+    Optimal: t('metrics.optimal'),
+    Low: t('metrics.low'),
+    High: t('metrics.high'),
+    Unknown: '',
+  } as const;
+
+  if (metrics.length === 0) return <Text c="dimmed" fz="sm">{t('metrics.empty')}</Text>;
   return (
     <SimpleGrid cols={compact ? { base: 3 } : { base: 2, xs: 3, lg: 6 }} spacing="xs">
       {metrics.map((m) => {

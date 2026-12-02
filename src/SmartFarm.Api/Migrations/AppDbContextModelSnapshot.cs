@@ -403,6 +403,39 @@ namespace SmartFarm.Api.Migrations
                     b.ToTable("FarmActivities");
                 });
 
+            modelBuilder.Entity("SmartFarm.Api.Entities.FarmMember", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("AddedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("AddedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("FarmId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Role")
+                        .HasColumnType("int");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("FarmId", "UserId")
+                        .IsUnique();
+
+                    b.ToTable("FarmMembers");
+                });
+
             modelBuilder.Entity("SmartFarm.Api.Entities.FileAttachment", b =>
                 {
                     b.Property<int>("Id")
@@ -1065,6 +1098,25 @@ namespace SmartFarm.Api.Migrations
                     b.Navigation("PlantingSeason");
                 });
 
+            modelBuilder.Entity("SmartFarm.Api.Entities.FarmMember", b =>
+                {
+                    b.HasOne("SmartFarm.Api.Entities.Farm", "Farm")
+                        .WithMany("Members")
+                        .HasForeignKey("FarmId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("SmartFarm.Api.Entities.User", "User")
+                        .WithMany("FarmMemberships")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Farm");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("SmartFarm.Api.Entities.HarvestRecord", b =>
                 {
                     b.HasOne("SmartFarm.Api.Entities.PlantingSeason", "PlantingSeason")
@@ -1190,6 +1242,8 @@ namespace SmartFarm.Api.Migrations
 
             modelBuilder.Entity("SmartFarm.Api.Entities.Farm", b =>
                 {
+                    b.Navigation("Members");
+
                     b.Navigation("Zones");
                 });
 
@@ -1211,6 +1265,8 @@ namespace SmartFarm.Api.Migrations
 
             modelBuilder.Entity("SmartFarm.Api.Entities.User", b =>
                 {
+                    b.Navigation("FarmMemberships");
+
                     b.Navigation("Farms");
 
                     b.Navigation("RefreshTokens");

@@ -44,8 +44,10 @@ public class TraceabilityService(IUnitOfWork uow, IHarvestRecordService harvests
         var record = await harvests.GetByIdAsync(harvestRecordId, ct); // kiểm tra quyền
         if (record.TraceCode is null)
         {
-            record.TraceCode = NewCode();
+            var tracked = await uow.HarvestRecords.Query().FirstAsync(h => h.Id == harvestRecordId, ct);
+            tracked.TraceCode = NewCode();
             await uow.SaveChangesAsync(ct);
+            return tracked.TraceCode;
         }
         return record.TraceCode;
     }

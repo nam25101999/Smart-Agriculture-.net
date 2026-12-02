@@ -9,8 +9,10 @@ import dayjs from 'dayjs';
 import { useEffect, useState } from 'react';
 import { api, saveBlob } from '../../api/client';
 import type { ActivityType, FarmActivity, HarvestRecord, PlantingSeason, SeasonStatus, TraceLink } from '../../api/types';
+import { useAuth } from '../../auth/AuthContext';
 import { ErrorAlert } from '../../components/ui';
-import { activityOptions, dateToIso, isoToDate } from '../../lib/format';
+import { useI18n } from '../../i18n/I18nContext';
+import { dateToIso, fmtMoney, getLabels, isoToDate } from '../../lib/format';
 import { notifyError, notifySuccess } from '../../lib/notify';
 import { toOptions, useCrops, useFarms, useZones } from '../../lib/queries';
 
@@ -22,10 +24,15 @@ const invalidateSeason = (qc: ReturnType<typeof useQueryClient>) =>
 export function SeasonForm({ season, opened, onClose, onSaved }: {
   season?: PlantingSeason; opened: boolean; onClose: () => void; onSaved?: (s: PlantingSeason) => void;
 }) {
+  const { lang, t } = useI18n();
+  const L = getLabels(lang);
   const qc = useQueryClient();
+  const { canManage } = useAuth();
   const [farmId, setFarmId] = useState<string | null>(null);
   const farms = useFarms();
-  const zones = useZones(farmId ? Number(farmId) : undefined);
+  const ownerFarms = (farms.data?.items ?? []).filter((f) => canManage || f.myRole === 'Owner');
+  const ownerZones = (useZones(farmId ? Number(farmId) : undefined).data?.items ?? [])
+    .filter((z) => ownerFarms.some((f) => f.id === z.farmId));
   const crops = useCrops();
   const form = useForm({
     initialValues: {
@@ -35,10 +42,10 @@ export function SeasonForm({ season, opened, onClose, onSaved }: {
       estimatedYieldKg: season?.estimatedYieldKg ?? ('' as number | ''), notes: season?.notes ?? '',
     },
     validate: {
-      zoneId: (v) => (season || v ? null : 'Chọn khu vực'),
-      cropId: (v) => (season || v ? null : 'Chọn cây trồng'),
-      startDate: (v) => (v ? null : 'Chọn ngày bắt đầu'),
-      expectedHarvestDate: (v, f) => (v && v < f.startDate ? 'Phải sau ngày bắt đầu' : null),
+      zoneId: (v) => (season || v ? null : t('devices.selectZone')),
+      cropId: (v) => (season || v ? null : t('seasons.selectCrop')),
+      startDate: (v) => (v ? null : t('seasons.selectStartDate')),
+      expectedHarvestDate: (v, f) => (v && v < f.startDate ? t('seasons.afterStartRule') : null),
     },
   });
   const save = useMutation({
@@ -53,37 +60,42 @@ export function SeasonForm({ season, opened, onClose, onSaved }: {
             ...common, zoneId: Number(v.zoneId), cropId: Number(v.cropId), seasonCode: v.seasonCode.trim() || null, status: v.status,
           });
     },
-    onSuccess: (s) => { notifySuccess(season ? 'Đã lưu vụ mùa' : `Đã tạo vụ ${s.seasonCode}`); invalidateSeason(qc); onSaved?.(s); onClose(); },
+    onSuccess: (s) => { notifySuccess(season ? t('seasons.savedMsg') : t('seasons.createdMsg', { code: s.seasonCode })); invalidateSeason(qc); onSaved?.(s); onClose(); },
     onError: (e) => notifyError(e),
   });
   return (
-    <Modal opened={opened} onClose={onClose} title={season ? `Sửa vụ ${season.seasonCode}` : 'Tạo vụ mùa mới'} size="lg">
+    <Modal opened={opened} onClose={onClose} title={season ? t('seasons.editTitle', { code: season.seasonCode }) : t('seasons.createTitle')} size="lg">
       <form onSubmit={form.onSubmit((v) => save.mutate(v))}>
         <Stack>
           {!season && (
             <>
               <SimpleGrid cols={{ base: 1, xs: 2 }}>
-                <Select label="Nông trại" placeholder="Tất cả" clearable searchable value={farmId}
+                <Select label={t('nav.farms')} placeholder={t('common.all')} clearable searchable value={farmId}
                   onChange={(v) => { setFarmId(v); form.setFieldValue('zoneId', null); }}
-                  data={toOptions(farms.data?.items, (f) => f.name, (f) => f.id)} />
-                <Select label="Khu vực" required searchable data={toOptions(zones.data?.items, (z) => z.name, (z) => z.id)} {...form.getInputProps('zoneId')} />
+                  data={toOptions(ownerFarms, (f) => f.name, (f) => f.id)} />
+                <Select label={t('devices.colZone')} required searchable data={toOptions(ownerZones, (z) => z.name, (z) => z.id)} {...form.getInputProps('zoneId')} />
               </SimpleGrid>
               <SimpleGrid cols={{ base: 1, xs: 2 }}>
-                <Select label="Cây trồng" required searchable data={toOptions(crops.data, (c) => c.name, (c) => c.id)} {...form.getInputProps('cropId')} />
-                <Select label="Trạng thái ban đầu" data={[{ value: 'Planned', label: 'Kế hoạch' }, { value: 'Growing', label: 'Đang sinh trưởng' }]} {...form.getInputProps('status')} />
+                <Select label={t('seasons.crop')} required searchable data={toOptions(crops.data, (c) => c.name, (c) => c.id)} {...form.getInputProps('cropId')} />
+                <Select label={t('seasons.initialStatus')} data={[
+                  { value: 'Planned', label: L.seasonStatusLabel.Planned },
+                  { value: 'Growing', label: L.seasonStatusLabel.Growing },
+                ]} {...form.getInputProps('status')} />
               </SimpleGrid>
-              <TextInput label="Mã vụ" placeholder="Để trống để tự sinh" {...form.getInputProps('seasonCode')} />
+              <TextInput label={t('seasons.code')} placeholder={t('seasons.codePlaceholder')} {...form.getInputProps('seasonCode')} />
             </>
           )}
           <SimpleGrid cols={{ base: 1, xs: 2 }}>
-            <DateInput label="Ngày bắt đầu" required valueFormat="DD/MM/YYYY" {...form.getInputProps('startDate')} />
-            <DateInput label="Dự kiến thu hoạch" valueFormat="DD/MM/YYYY" clearable placeholder="Tự tính theo cây trồng" {...form.getInputProps('expectedHarvestDate')} />
+            <DateInput label={t('seasons.startDate')} required valueFormat="DD/MM/YYYY" {...form.getInputProps('startDate')} />
+            <DateInput label={t('seasons.expectedHarvest')} valueFormat="DD/MM/YYYY" clearable placeholder={t('seasons.expectedPlaceholder')} {...form.getInputProps('expectedHarvestDate')} />
           </SimpleGrid>
-          <NumberInput label="Sản lượng dự kiến (kg)" min={0} thousandSeparator="." decimalSeparator="," {...form.getInputProps('estimatedYieldKg')} />
-          <Textarea label="Ghi chú" autosize minRows={2} {...form.getInputProps('notes')} />
+          <NumberInput label={t('seasons.estimatedYield')} min={0}
+            thousandSeparator={lang === 'en' ? ',' : '.'} decimalSeparator={lang === 'en' ? '.' : ','}
+            {...form.getInputProps('estimatedYieldKg')} />
+          <Textarea label={t('common.notes')} autosize minRows={2} {...form.getInputProps('notes')} />
           <Group justify="flex-end" mt="sm">
-            <Button variant="default" onClick={onClose}>Hủy</Button>
-            <Button type="submit" loading={save.isPending}>{season ? 'Lưu' : 'Tạo vụ mùa'}</Button>
+            <Button variant="default" onClick={onClose}>{t('common.cancel')}</Button>
+            <Button type="submit" loading={save.isPending}>{season ? t('common.save') : t('seasons.create')}</Button>
           </Group>
         </Stack>
       </form>
@@ -92,7 +104,11 @@ export function SeasonForm({ season, opened, onClose, onSaved }: {
 }
 
 /** Thêm / sửa nhật ký canh tác */
-export function ActivityForm({ seasonId, activity, opened, onClose }: { seasonId: number; activity?: FarmActivity; opened: boolean; onClose: () => void }) {
+export function ActivityForm({ seasonId, activity, opened, onClose, canEditFinance = true }: {
+  seasonId: number; activity?: FarmActivity; opened: boolean; onClose: () => void; canEditFinance?: boolean;
+}) {
+  const { lang, t } = useI18n();
+  const L = getLabels(lang);
   const qc = useQueryClient();
   const form = useForm({
     initialValues: {
@@ -101,7 +117,7 @@ export function ActivityForm({ seasonId, activity, opened, onClose }: { seasonId
       material: activity?.material ?? '', quantity: activity?.quantity ?? ('' as number | ''), unit: activity?.unit ?? '',
       cost: activity?.cost ?? (0 as number | ''), performedBy: activity?.performedBy ?? '', notes: activity?.notes ?? '',
     },
-    validate: { performedAt: (v) => (v ? null : 'Chọn ngày') },
+    validate: { performedAt: (v) => (v ? null : t('seasons.selectDate')) },
   });
   const save = useMutation({
     mutationFn: (v: typeof form.values) => {
@@ -112,30 +128,37 @@ export function ActivityForm({ seasonId, activity, opened, onClose }: { seasonId
       };
       return activity ? api.put(`/api/farm-activities/${activity.id}`, body) : api.post('/api/farm-activities', body);
     },
-    onSuccess: () => { notifySuccess('Đã lưu nhật ký canh tác'); invalidateSeason(qc); onClose(); },
+    onSuccess: () => { notifySuccess(t('seasons.activitySaved')); invalidateSeason(qc); onClose(); },
     onError: (e) => notifyError(e),
   });
   return (
-    <Modal opened={opened} onClose={onClose} title={activity ? 'Sửa công việc' : 'Ghi nhật ký canh tác'} size="lg">
+    <Modal opened={opened} onClose={onClose} title={activity ? t('seasons.editActivity') : t('seasons.logActivityModal')} size="lg">
       <form onSubmit={form.onSubmit((v) => save.mutate(v))}>
         <Stack>
           <SimpleGrid cols={{ base: 1, xs: 2 }}>
-            <Select label="Công việc" data={activityOptions} {...form.getInputProps('activityType')} />
-            <DateInput label="Ngày thực hiện" valueFormat="DD/MM/YYYY" {...form.getInputProps('performedAt')} />
+            <Select label={t('seasons.colTask')} data={L.activityOptions} {...form.getInputProps('activityType')} />
+            <DateInput label={t('seasons.performedAt')} valueFormat="DD/MM/YYYY" {...form.getInputProps('performedAt')} />
           </SimpleGrid>
           <SimpleGrid cols={{ base: 1, xs: 3 }}>
-            <TextInput label="Vật tư" placeholder="vd. Phân NPK 16-16-8" {...form.getInputProps('material')} />
-            <NumberInput label="Số lượng" min={0} decimalScale={2} {...form.getInputProps('quantity')} />
-            <TextInput label="Đơn vị" placeholder="kg, lít, chai…" {...form.getInputProps('unit')} />
+            <TextInput label={t('seasons.colMaterial')} placeholder={t('seasons.materialPlaceholder')} {...form.getInputProps('material')} />
+            <NumberInput label={t('seasons.quantity')} min={0} decimalScale={2} {...form.getInputProps('quantity')} />
+            <TextInput label={t('seasons.unit')} placeholder={t('seasons.unitPlaceholder')} {...form.getInputProps('unit')} />
           </SimpleGrid>
-          <SimpleGrid cols={{ base: 1, xs: 2 }}>
-            <NumberInput label="Chi phí (₫)" min={0} thousandSeparator="." decimalSeparator="," {...form.getInputProps('cost')} />
-            <TextInput label="Người thực hiện" {...form.getInputProps('performedBy')} />
+          <SimpleGrid cols={{ base: 1, xs: canEditFinance ? 2 : 1 }}>
+            {canEditFinance && (
+              <NumberInput label={t('seasons.costVnd')} min={0}
+                thousandSeparator={lang === 'en' ? ',' : '.'} decimalSeparator={lang === 'en' ? '.' : ','}
+                {...form.getInputProps('cost')} />
+            )}
+            <TextInput label={t('seasons.performedBy')} {...form.getInputProps('performedBy')} />
           </SimpleGrid>
-          <Textarea label="Ghi chú nội bộ" description="Không hiển thị trên trang truy xuất công khai" autosize minRows={2} {...form.getInputProps('notes')} />
+          {!canEditFinance && (
+            <Text fz="xs" c="dimmed">{t('seasons.workerActivityHint')}</Text>
+          )}
+          <Textarea label={t('common.internalNotes')} description={t('common.internalNotesDesc')} autosize minRows={2} {...form.getInputProps('notes')} />
           <Group justify="flex-end" mt="sm">
-            <Button variant="default" onClick={onClose}>Hủy</Button>
-            <Button type="submit" loading={save.isPending}>Lưu</Button>
+            <Button variant="default" onClick={onClose}>{t('common.cancel')}</Button>
+            <Button type="submit" loading={save.isPending}>{t('common.save')}</Button>
           </Group>
         </Stack>
       </form>
@@ -144,17 +167,26 @@ export function ActivityForm({ seasonId, activity, opened, onClose }: { seasonId
 }
 
 /** Ghi nhận / sửa lần thu hoạch */
-export function HarvestForm({ seasonId, harvest, opened, onClose }: { seasonId: number; harvest?: HarvestRecord; opened: boolean; onClose: () => void }) {
+export function HarvestForm({ seasonId, harvest, opened, onClose, canEditFinance = true }: {
+  seasonId: number; harvest?: HarvestRecord; opened: boolean; onClose: () => void; canEditFinance?: boolean;
+}) {
+  const { lang, t } = useI18n();
   const qc = useQueryClient();
+  const grades = lang === 'en'
+    ? ['Grade 1', 'Grade 2', 'Grade 3', 'Export', 'VietGAP', 'Organic']
+    : ['Loại 1', 'Loại 2', 'Loại 3', 'Xuất khẩu', 'VietGAP', 'Hữu cơ'];
+  const defaultGrade = harvest?.qualityGrade ?? grades[0];
+  const gradeOptions = grades.includes(defaultGrade) ? grades : [defaultGrade, ...grades];
+
   const form = useForm({
     initialValues: {
       harvestDate: isoToDate(harvest?.harvestDate) ?? dayjs().format('YYYY-MM-DD'), quantityKg: harvest?.quantityKg ?? ('' as number | ''),
-      qualityGrade: harvest?.qualityGrade ?? 'Loại 1', unitPrice: harvest?.unitPrice ?? ('' as number | ''),
+      qualityGrade: defaultGrade, unitPrice: harvest?.unitPrice ?? ('' as number | ''),
       harvestedBy: harvest?.harvestedBy ?? '', notes: harvest?.notes ?? '',
     },
     validate: {
-      quantityKg: (v) => (typeof v === 'number' && v > 0 ? null : 'Nhập khối lượng'),
-      qualityGrade: (v) => (v.trim() ? null : 'Nhập phân loại'),
+      quantityKg: (v) => (typeof v === 'number' && v > 0 ? null : t('seasons.enterQty')),
+      qualityGrade: (v) => (v.trim() ? null : t('seasons.enterGrade')),
     },
   });
   const v = form.values;
@@ -166,30 +198,39 @@ export function HarvestForm({ seasonId, harvest, opened, onClose }: { seasonId: 
       };
       return harvest ? api.put(`/api/harvest-records/${harvest.id}`, body) : api.post('/api/harvest-records', { ...body, plantingSeasonId: seasonId });
     },
-    onSuccess: () => { notifySuccess('Đã lưu lần thu hoạch'); invalidateSeason(qc); onClose(); },
+    onSuccess: () => { notifySuccess(t('seasons.harvestSaved')); invalidateSeason(qc); onClose(); },
     onError: (e) => notifyError(e),
   });
   return (
-    <Modal opened={opened} onClose={onClose} title={harvest ? 'Sửa lần thu hoạch' : 'Ghi nhận thu hoạch'} size="lg">
+    <Modal opened={opened} onClose={onClose} title={harvest ? t('seasons.editHarvest') : t('seasons.recordHarvest')} size="lg">
       <form onSubmit={form.onSubmit((x) => save.mutate(x))}>
         <Stack>
           <SimpleGrid cols={{ base: 1, xs: 2 }}>
-            <DateInput label="Ngày thu hoạch" valueFormat="DD/MM/YYYY" {...form.getInputProps('harvestDate')} />
-            <NumberInput label="Khối lượng (kg)" required min={0} decimalScale={2} thousandSeparator="." decimalSeparator="," data-autofocus {...form.getInputProps('quantityKg')} />
+            <DateInput label={t('seasons.harvestDate')} valueFormat="DD/MM/YYYY" {...form.getInputProps('harvestDate')} />
+            <NumberInput label={t('seasons.quantityKg')} required min={0} decimalScale={2}
+              thousandSeparator={lang === 'en' ? ',' : '.'} decimalSeparator={lang === 'en' ? '.' : ','}
+              data-autofocus {...form.getInputProps('quantityKg')} />
           </SimpleGrid>
-          <SimpleGrid cols={{ base: 1, xs: 2 }}>
-            <Select label="Phân loại" data={['Loại 1', 'Loại 2', 'Loại 3', 'Xuất khẩu', 'VietGAP', 'Hữu cơ']} searchable
+          <SimpleGrid cols={{ base: 1, xs: canEditFinance ? 2 : 1 }}>
+            <Select label={t('seasons.colGrade')} data={gradeOptions} searchable
               {...form.getInputProps('qualityGrade')} />
-            <NumberInput label="Đơn giá (₫/kg)" min={0} thousandSeparator="." decimalSeparator="," {...form.getInputProps('unitPrice')} />
+            {canEditFinance && (
+              <NumberInput label={t('seasons.unitPrice')} min={0}
+                thousandSeparator={lang === 'en' ? ',' : '.'} decimalSeparator={lang === 'en' ? '.' : ','}
+                {...form.getInputProps('unitPrice')} />
+            )}
           </SimpleGrid>
-          {typeof v.quantityKg === 'number' && typeof v.unitPrice === 'number' && (
-            <Text fz="sm" c="dimmed">Thành tiền: <b>{(v.quantityKg * v.unitPrice).toLocaleString('vi-VN')} ₫</b></Text>
+          {canEditFinance && typeof v.quantityKg === 'number' && typeof v.unitPrice === 'number' && (
+            <Text fz="sm" c="dimmed">{t('seasons.colAmount')}: <b>{fmtMoney(v.quantityKg * v.unitPrice)}</b></Text>
           )}
-          <TextInput label="Người thu hoạch" {...form.getInputProps('harvestedBy')} />
-          <Textarea label="Ghi chú nội bộ" autosize minRows={2} {...form.getInputProps('notes')} />
+          {!canEditFinance && (
+            <Text fz="xs" c="dimmed">{t('seasons.workerHarvestHint')}</Text>
+          )}
+          <TextInput label={t('seasons.harvestedBy')} {...form.getInputProps('harvestedBy')} />
+          <Textarea label={t('common.internalNotes')} autosize minRows={2} {...form.getInputProps('notes')} />
           <Group justify="flex-end" mt="sm">
-            <Button variant="default" onClick={onClose}>Hủy</Button>
-            <Button type="submit" loading={save.isPending}>Lưu</Button>
+            <Button variant="default" onClick={onClose}>{t('common.cancel')}</Button>
+            <Button type="submit" loading={save.isPending}>{t('common.save')}</Button>
           </Group>
         </Stack>
       </form>
@@ -199,6 +240,7 @@ export function HarvestForm({ seasonId, harvest, opened, onClose }: { seasonId: 
 
 /** Mã QR truy xuất nguồn gốc của một lô thu hoạch */
 export function QrModal({ harvest, onClose }: { harvest: HarvestRecord | null; onClose: () => void }) {
+  const { t } = useI18n();
   const link = useQuery({
     queryKey: ['trace', harvest?.id], enabled: !!harvest,
     queryFn: () => api.get<TraceLink>(`/api/harvest-records/${harvest!.id}/trace`),
@@ -220,21 +262,21 @@ export function QrModal({ harvest, onClose }: { harvest: HarvestRecord | null; o
   }
 
   return (
-    <Modal opened={!!harvest} onClose={onClose} title="Mã QR truy xuất nguồn gốc">
+    <Modal opened={!!harvest} onClose={onClose} title={t('seasons.qrTitle')}>
       {link.isPending ? <Group justify="center" p="xl"><Loader /></Group> : link.isError ? <ErrorAlert error={link.error} /> : (
         <Stack align="center" gap="sm">
-          {img ? <Image src={img} w={240} h={240} radius="md" bg="white" p="xs" alt={`Mã QR ${link.data.code}`} /> : <Loader my={100} />}
+          {img ? <Image src={img} w={240} h={240} radius="md" bg="white" p="xs" alt={`QR ${link.data.code}`} /> : <Loader my={100} />}
           <Text ff="monospace" fw={700} fz="lg" lts={2}>{link.data.code.toUpperCase()}</Text>
-          <Text fz="xs" c="dimmed" ta="center">In mã này dán lên bao bì. Người mua quét để xem nguồn gốc, nhật ký canh tác và hình ảnh – không hiển thị giá hay chi phí.</Text>
+          <Text fz="xs" c="dimmed" ta="center">{t('seasons.qrDesc')}</Text>
           <Group gap="xs" w="100%" wrap="nowrap">
-            <TextInput value={link.data.publicUrl} readOnly style={{ flex: 1 }} onFocus={(e) => e.currentTarget.select()} aria-label="Đường dẫn công khai" />
+            <TextInput value={link.data.publicUrl} readOnly style={{ flex: 1 }} onFocus={(e) => e.currentTarget.select()} aria-label={t('seasons.publicUrlLabel')} />
             <CopyButton value={link.data.publicUrl}>
-              {({ copied, copy }) => <Button variant="light" onClick={copy} leftSection={copied ? <IconCheck size={15} /> : <IconCopy size={15} />}>{copied ? 'Đã chép' : 'Chép'}</Button>}
+              {({ copied, copy }) => <Button variant="light" onClick={copy} leftSection={copied ? <IconCheck size={15} /> : <IconCopy size={15} />}>{copied ? t('common.copied') : t('common.copy')}</Button>}
             </CopyButton>
           </Group>
           <Group justify="space-between" w="100%" mt="xs">
-            <Anchor href={link.data.publicUrl} target="_blank" fz="sm"><Group gap={4}>Xem trang công khai <IconExternalLink size={14} /></Group></Anchor>
-            <Button leftSection={<IconDownload size={16} />} onClick={download}>Tải ảnh QR</Button>
+            <Anchor href={link.data.publicUrl} target="_blank" fz="sm"><Group gap={4}>{t('seasons.viewPublicPage')} <IconExternalLink size={14} /></Group></Anchor>
+            <Button leftSection={<IconDownload size={16} />} onClick={download}>{t('seasons.downloadQr')}</Button>
           </Group>
         </Stack>
       )}

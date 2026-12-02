@@ -19,7 +19,7 @@ public interface IPlantingSeasonService
     Task<SeasonSummaryDto> GetSummaryAsync(int id, CancellationToken ct = default);
 }
 
-public class PlantingSeasonService(IUnitOfWork uow, IAccessService access, IFileService files) : IPlantingSeasonService
+public class PlantingSeasonService(IUnitOfWork uow, IAccessService access, ICurrentUser currentUser, IFileService files) : IPlantingSeasonService
 {
     /// <summary>Máy trạng thái vụ mùa</summary>
     private static readonly Dictionary<SeasonStatus, SeasonStatus[]> Transitions = new()
@@ -48,6 +48,7 @@ public class PlantingSeasonService(IUnitOfWork uow, IAccessService access, IFile
     public async Task<PlantingSeason> CreateAsync(CreatePlantingSeasonDto dto, CancellationToken ct = default)
     {
         var zone = await access.GetZoneAsync(dto.ZoneId, ct);
+        await access.EnsureCanManageFarmAsync(zone.FarmId, ct);
         var crop = await uow.Crops.Query().FirstOrDefaultAsync(c => c.Id == dto.CropId, ct)
                    ?? throw new BadRequestException($"Cây trồng #{dto.CropId} không tồn tại");
 
@@ -81,6 +82,8 @@ public class PlantingSeasonService(IUnitOfWork uow, IAccessService access, IFile
     public async Task<PlantingSeason> UpdateAsync(int id, UpdatePlantingSeasonDto dto, CancellationToken ct = default)
     {
         var season = await access.GetSeasonAsync(id, ct);
+        var farmId = await uow.Zones.QueryNoTracking().Where(z => z.Id == season.ZoneId).Select(z => z.FarmId).FirstAsync(ct);
+        await access.EnsureCanManageFarmAsync(farmId, ct);
         if (dto.ExpectedHarvestDate.HasValue && dto.ExpectedHarvestDate < dto.StartDate)
             throw new BadRequestException("Ngày thu hoạch dự kiến phải sau ngày bắt đầu");
 
@@ -95,6 +98,8 @@ public class PlantingSeasonService(IUnitOfWork uow, IAccessService access, IFile
     public async Task<PlantingSeason> ChangeStatusAsync(int id, UpdateSeasonStatusDto dto, CancellationToken ct = default)
     {
         var season = await access.GetSeasonAsync(id, ct);
+        var farmId = await uow.Zones.QueryNoTracking().Where(z => z.Id == season.ZoneId).Select(z => z.FarmId).FirstAsync(ct);
+        await access.EnsureCanManageFarmAsync(farmId, ct);
         if (season.Status == dto.Status) return season;
 
         if (!CanTransition(season.Status, dto.Status))
@@ -117,6 +122,8 @@ public class PlantingSeasonService(IUnitOfWork uow, IAccessService access, IFile
     public async Task DeleteAsync(int id, CancellationToken ct = default)
     {
         var season = await access.GetSeasonAsync(id, ct);
+        var farmId = await uow.Zones.QueryNoTracking().Where(z => z.Id == season.ZoneId).Select(z => z.FarmId).FirstAsync(ct);
+        await access.EnsureCanManageFarmAsync(farmId, ct);
         var activityIds = await uow.FarmActivities.Query().Where(a => a.PlantingSeasonId == id).Select(a => a.Id).ToListAsync(ct);
         var harvestIds = await uow.HarvestRecords.Query().Where(h => h.PlantingSeasonId == id).Select(h => h.Id).ToListAsync(ct);
         uow.PlantingSeasons.Remove(season); // thu hoạch + nhật ký canh tác cascade theo
@@ -137,8 +144,11 @@ public class PlantingSeasonService(IUnitOfWork uow, IAccessService access, IFile
             .FirstAsync(x => x.Id == id, ct);
 
         var now = DateTime.UtcNow;
-        var revenue = s.HarvestRecords.Sum(h => h.QuantityKg * (h.UnitPrice ?? 0));
-        var cost = s.Activities.Sum(a => a.Cost);
+        var canViewFinance = await access.CanViewFinanceAsync(s.Zone!.FarmId, ct);
+        var canEditFinance = canViewFinance &&
+            (currentUser.CanAccessAllFarms || s.Status is not (SeasonStatus.Completed or SeasonStatus.Failed));
+        var revenue = canViewFinance ? s.HarvestRecords.Sum(h => h.QuantityKg * (h.UnitPrice ?? 0)) : 0m;
+        var cost = canViewFinance ? s.Activities.Sum(a => a.Cost) : 0m;
         var area = s.Zone?.AreaM2 ?? 0;
 
         return new SeasonSummaryDto
@@ -161,8 +171,11 @@ public class PlantingSeasonService(IUnitOfWork uow, IAccessService access, IFile
             Revenue = revenue,
             TotalCost = cost,
             Profit = revenue - cost,
-            CostByActivity = s.Activities.GroupBy(a => a.ActivityType.ToString())
-                .ToDictionary(g => g.Key, g => g.Sum(a => a.Cost))
+            CanViewFinance = canViewFinance,
+            CanEditFinance = canEditFinance,
+            CostByActivity = canViewFinance
+                ? s.Activities.GroupBy(a => a.ActivityType.ToString()).ToDictionary(g => g.Key, g => g.Sum(a => a.Cost))
+                : []
         };
     }
 

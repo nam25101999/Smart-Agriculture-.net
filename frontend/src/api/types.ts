@@ -1,6 +1,7 @@
 // Kiểu dữ liệu khớp với JSON của Smart Farm API (camelCase, enum dạng chuỗi)
 
 export type Role = 'Admin' | 'Manager' | 'Farmer';
+export type FarmRole = 'Viewer' | 'Worker' | 'Owner';
 export type AlertSeverity = 'Info' | 'Warning' | 'Critical';
 export type SeasonStatus = 'Planned' | 'Growing' | 'Harvesting' | 'Completed' | 'Failed';
 export type ZoneType = 'OpenField' | 'Greenhouse' | 'Hydroponic' | 'VerticalFarm';
@@ -72,6 +73,7 @@ export interface Overview {
   harvestKgThisMonth: number;
   revenueThisMonth: number;
   costThisMonth: number;
+  canViewFinance?: boolean;
   irrigationRunsToday: number;
   waterUsedLitersToday: number;
   recentAlerts: Alert[];
@@ -94,7 +96,18 @@ export interface Farm {
   latitude?: number | null;
   longitude?: number | null;
   userId?: number | null;
+  myRole?: FarmRole | null;
   createdAt?: string;
+}
+
+export interface FarmMember {
+  userId: number;
+  fullName: string;
+  email: string;
+  systemRole: Role;
+  role: FarmRole;
+  isPrimaryOwner: boolean;
+  addedAt: string;
 }
 
 export interface Zone {
@@ -151,6 +164,7 @@ export interface FarmSummary {
   unresolvedAlertCount: number;
   totalHarvestKg: number;
   totalRevenue: number;
+  canViewFinance?: boolean;
   zones: ZoneConditions[];
 }
 
@@ -321,6 +335,8 @@ export interface SeasonSummary {
   revenue: number;
   totalCost: number;
   profit: number;
+  canViewFinance?: boolean;
+  canEditFinance?: boolean;
   costByActivity: Record<string, number>;
 }
 

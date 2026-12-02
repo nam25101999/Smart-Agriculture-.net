@@ -17,6 +17,7 @@ public static class ServiceRegistration
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IUserService, UserService>();
         services.AddScoped<IFarmService, FarmService>();
+        services.AddScoped<IFarmMemberService, FarmMemberService>();
         services.AddScoped<IZoneService, ZoneService>();
         services.AddScoped<ICropService, CropService>();
         services.AddScoped<IPlantingSeasonService, PlantingSeasonService>();

@@ -18,6 +18,7 @@ public interface IUnitOfWork
     IRepository<RefreshToken> RefreshTokens { get; }
     IRepository<PasswordResetToken> PasswordResetTokens { get; }
     IRepository<NotificationLog> NotificationLogs { get; }
+    IRepository<FarmMember> FarmMembers { get; }
     IRepository<Zone> Zones { get; }
     IRepository<Crop> Crops { get; }
     IRepository<PlantingSeason> PlantingSeasons { get; }

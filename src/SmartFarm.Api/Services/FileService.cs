@@ -173,25 +173,44 @@ public class FileService(
         {
             case FileOwnerType.Farm:
                 await access.GetFarmAsync(ownerId, ct);
+                if (write) await access.EnsureCanOperateFarmAsync(ownerId, ct);
                 break;
             case FileOwnerType.Zone:
-                await access.GetZoneAsync(ownerId, ct);
+            {
+                var zone = await access.GetZoneAsync(ownerId, ct);
+                if (write) await access.EnsureCanOperateFarmAsync(zone.FarmId, ct);
                 break;
+            }
             case FileOwnerType.PlantingSeason:
-                await access.GetSeasonAsync(ownerId, ct);
+            {
+                var season = await access.GetSeasonAsync(ownerId, ct);
+                if (write)
+                {
+                    var farmId = await uow.Zones.QueryNoTracking().Where(z => z.Id == season.ZoneId).Select(z => z.FarmId).FirstAsync(ct);
+                    await access.EnsureCanOperateFarmAsync(farmId, ct);
+                }
                 break;
+            }
             case FileOwnerType.FarmActivity:
             {
                 var seasonIds = access.Seasons().Select(s => s.Id);
-                if (!await uow.FarmActivities.AnyAsync(a => a.Id == ownerId && seasonIds.Contains(a.PlantingSeasonId), ct))
-                    throw new NotFoundException($"Không tìm thấy nhật ký canh tác #{ownerId}");
+                var info = await uow.FarmActivities.QueryNoTracking()
+                    .Where(a => a.Id == ownerId && seasonIds.Contains(a.PlantingSeasonId))
+                    .Select(a => new { a.PlantingSeason!.Zone!.FarmId })
+                    .FirstOrDefaultAsync(ct)
+                    ?? throw new NotFoundException($"Không tìm thấy nhật ký canh tác #{ownerId}");
+                if (write) await access.EnsureCanOperateFarmAsync(info.FarmId, ct);
                 break;
             }
             case FileOwnerType.HarvestRecord:
             {
                 var seasonIds = access.Seasons().Select(s => s.Id);
-                if (!await uow.HarvestRecords.AnyAsync(h => h.Id == ownerId && seasonIds.Contains(h.PlantingSeasonId), ct))
-                    throw new NotFoundException($"Không tìm thấy bản ghi thu hoạch #{ownerId}");
+                var info = await uow.HarvestRecords.QueryNoTracking()
+                    .Where(h => h.Id == ownerId && seasonIds.Contains(h.PlantingSeasonId))
+                    .Select(h => new { h.PlantingSeason!.Zone!.FarmId })
+                    .FirstOrDefaultAsync(ct)
+                    ?? throw new NotFoundException($"Không tìm thấy bản ghi thu hoạch #{ownerId}");
+                if (write) await access.EnsureCanOperateFarmAsync(info.FarmId, ct);
                 break;
             }
             case FileOwnerType.Crop:

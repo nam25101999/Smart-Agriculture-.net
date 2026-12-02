@@ -23,7 +23,11 @@ public class ReportService(
     public async Task<ProductionReportDto> GetProductionReportAsync(ProductionReportQuery q, CancellationToken ct = default)
     {
         string? farmName = null;
-        if (q.FarmId.HasValue) farmName = (await access.GetFarmAsync(q.FarmId.Value, ct)).Name;
+        if (q.FarmId.HasValue)
+        {
+            farmName = (await access.GetFarmAsync(q.FarmId.Value, ct)).Name;
+            await access.EnsureCanManageFarmAsync(q.FarmId.Value, ct);
+        }
 
         // Kỳ báo cáo theo giờ địa phương của nông trại => đổi sang UTC để truy vấn
         var tz = options.Value.GetTimeZone();
@@ -32,7 +36,7 @@ public class ReportService(
         var fromUtc = TimeZoneInfo.ConvertTimeToUtc(fromLocal, tz);
         var toUtc = TimeZoneInfo.ConvertTimeToUtc(toLocal, tz);
 
-        var seasons = access.Seasons();
+        var seasons = access.FinanceSeasons();
         if (q.FarmId.HasValue) seasons = seasons.Where(s => s.Zone!.FarmId == q.FarmId);
         var seasonIds = seasons.Select(s => s.Id);
 

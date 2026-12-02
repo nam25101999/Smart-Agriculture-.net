@@ -5,11 +5,14 @@ import { useState } from 'react';
 import { api } from '../api/client';
 import type { Alert, Paged } from '../api/types';
 import { confirmAction, EmptyState, PageHeader, Pager, QueryView } from '../components/ui';
-import { fmtDateTime, severityColor, severityLabel, severityOptions, timeAgo } from '../lib/format';
+import { useI18n } from '../i18n/I18nContext';
+import { fmtDateTime, getLabels, severityColor, timeAgo } from '../lib/format';
 import { notifyError, notifySuccess } from '../lib/notify';
 import { toOptions, useFarms } from '../lib/queries';
 
 export default function AlertsPage() {
+  const { lang, t } = useI18n();
+  const L = getLabels(lang);
   const qc = useQueryClient();
   const [resolved, setResolved] = useState('open');
   const [severity, setSeverity] = useState<string | null>(null);
@@ -26,28 +29,28 @@ export default function AlertsPage() {
   const resolve = useMutation({ mutationFn: (id: number) => api.post(`/api/alerts/${id}/resolve`), onError: (e) => notifyError(e), onSettled: refresh });
   const resolveAll = useMutation({
     mutationFn: () => api.post('/api/alerts/resolve-all'),
-    onSuccess: () => notifySuccess('Đã xử lý tất cả cảnh báo'), onError: (e) => notifyError(e), onSettled: refresh,
+    onSuccess: () => notifySuccess(t('alerts.resolvedAllMsg')), onError: (e) => notifyError(e), onSettled: refresh,
   });
 
   return (
     <>
-      <PageHeader title="Cảnh báo" description="Cảnh báo tự sinh khi số đo vượt ngưỡng tối ưu của cây trồng hoặc thiết bị mất kết nối"
+      <PageHeader title={t('alerts.title')} description={t('alerts.desc')}
         actions={resolved === 'open' && (q.data?.totalCount ?? 0) > 0 && (
           <Button variant="light" leftSection={<IconChecks size={16} />}
-            onClick={() => confirmAction('Xử lý tất cả', 'Đánh dấu toàn bộ cảnh báo đang mở là đã xử lý?', 'Đồng ý', () => resolveAll.mutate())}>
-            Xử lý tất cả
+            onClick={() => confirmAction(t('alerts.resolveAll'), t('alerts.resolveAllMsg'), t('common.confirmBtn'), () => resolveAll.mutate())}>
+            {t('alerts.resolveAll')}
           </Button>
         )} />
       <Group mb="md" gap="sm">
         <SegmentedControl value={resolved} onChange={(v) => { setResolved(v); setPage(1); }}
-          data={[{ value: 'open', label: 'Chưa xử lý' }, { value: 'done', label: 'Đã xử lý' }]} />
-        <Select placeholder="Mọi mức độ" clearable value={severity} onChange={(v) => { setSeverity(v); setPage(1); }} data={severityOptions} w={170} />
-        <Select placeholder="Tất cả nông trại" clearable value={farmId} onChange={(v) => { setFarmId(v); setPage(1); }}
+          data={[{ value: 'open', label: t('alerts.tabOpen') }, { value: 'done', label: t('alerts.tabDone') }]} />
+        <Select placeholder={t('alerts.allSeverities')} clearable value={severity} onChange={(v) => { setSeverity(v); setPage(1); }} data={L.severityOptions} w={170} />
+        <Select placeholder={t('common.allFarms')} clearable value={farmId} onChange={(v) => { setFarmId(v); setPage(1); }}
           data={toOptions(farms.data?.items, (f) => f.name, (f) => f.id)} w={220} />
       </Group>
       <QueryView query={q}>
         {(data) => data.items.length === 0 ? (
-          <Card><EmptyState title={resolved === 'open' ? 'Không có cảnh báo cần xử lý 🎉' : 'Chưa có cảnh báo đã xử lý'} /></Card>
+          <Card><EmptyState title={resolved === 'open' ? t('alerts.emptyOpen') : t('alerts.emptyDone')} /></Card>
         ) : (
           <Stack gap="sm">
             {data.items.map((a) => (
@@ -55,16 +58,16 @@ export default function AlertsPage() {
                 <Group justify="space-between" wrap="nowrap" align="flex-start">
                   <Stack gap={4} style={{ minWidth: 0 }}>
                     <Group gap="xs">
-                      <Badge color={severityColor[a.severity]}>{severityLabel[a.severity]}</Badge>
+                      <Badge color={severityColor[a.severity]}>{L.severityLabel[a.severity]}</Badge>
                       <Text fz="xs" c="dimmed" title={fmtDateTime(a.createdAt)}>{timeAgo(a.createdAt)}</Text>
                     </Group>
                     <Text fw={600}>{a.title}</Text>
                     <Text fz="sm" c="dimmed">{a.message}</Text>
-                    {a.isResolved && <Text fz="xs" c="dimmed">✓ Xử lý bởi {a.resolvedBy ?? 'hệ thống'} lúc {fmtDateTime(a.resolvedAt)}</Text>}
+                    {a.isResolved && <Text fz="xs" c="dimmed">{t('alerts.resolvedBy', { by: a.resolvedBy ?? t('common.system'), at: fmtDateTime(a.resolvedAt) })}</Text>}
                   </Stack>
                   {!a.isResolved && (
                     <Button size="xs" variant="light" leftSection={<IconCheck size={14} />} loading={resolve.isPending && resolve.variables === a.id}
-                      onClick={() => resolve.mutate(a.id)}>Đã xử lý</Button>
+                      onClick={() => resolve.mutate(a.id)}>{t('alerts.markResolved')}</Button>
                   )}
                 </Group>
               </Card>

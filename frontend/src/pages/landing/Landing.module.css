@@ -1,25 +1,149 @@
 .page {
   background: var(--mantine-color-body);
   overflow-x: clip;
+  position: relative;
 }
 
 .header {
   position: sticky;
   top: 0;
   z-index: 100;
-  background: color-mix(in srgb, var(--mantine-color-body) 82%, transparent);
-  backdrop-filter: saturate(160%) blur(12px);
+  background: color-mix(in srgb, var(--mantine-color-body) 76%, transparent);
+  backdrop-filter: saturate(180%) blur(16px);
   border-bottom: 1px solid transparent;
-  transition: border-color 150ms ease;
+  transition: border-color 200ms ease, box-shadow 200ms ease;
 }
-.header[data-scrolled] { border-bottom-color: var(--mantine-color-default-border); }
+.header[data-scrolled] {
+  border-bottom-color: color-mix(in srgb, var(--mantine-color-leaf-5) 28%, var(--mantine-color-default-border));
+  box-shadow: 0 8px 32px -12px color-mix(in srgb, var(--mantine-color-teal-5) 18%, transparent);
+}
 
+.navLink {
+  position: relative;
+  transition: color 180ms ease;
+}
+.navLink::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -4px;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--mantine-color-leaf-5), var(--mantine-color-cyan-4));
+  transform: scaleX(0);
+  transform-origin: center;
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
 .navLink:hover { color: var(--mantine-color-text); text-decoration: none; }
+.navLink:hover::after { transform: scaleX(1); }
 
+/* ================= Hero tương lai & ánh sáng ảo ================= */
 .hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   background:
-    radial-gradient(900px 420px at 85% 10%, color-mix(in srgb, var(--mantine-color-leaf-4) 22%, transparent), transparent 70%),
-    radial-gradient(700px 380px at 0% 90%, color-mix(in srgb, var(--mantine-color-teal-4) 16%, transparent), transparent 70%);
+    radial-gradient(960px 480px at 82% 8%, color-mix(in srgb, var(--mantine-color-leaf-4) 24%, transparent), transparent 68%),
+    radial-gradient(760px 440px at 6% 88%, color-mix(in srgb, var(--mantine-color-cyan-4) 18%, transparent), transparent 70%),
+    radial-gradient(620px 360px at 50% 45%, color-mix(in srgb, var(--mantine-color-teal-4) 10%, transparent), transparent 72%);
+}
+
+/* Lưới tọa độ không gian 3D công nghệ nông trại */
+.heroGrid {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  background-image:
+    linear-gradient(to right, color-mix(in srgb, var(--mantine-color-leaf-5) 11%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--mantine-color-teal-5) 11%, transparent) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(ellipse 85% 75% at 55% 42%, #000 35%, transparent 92%);
+  animation: gridPan 24s linear infinite;
+}
+@keyframes gridPan {
+  from { background-position: 0 0; }
+  to { background-position: 48px 48px; }
+}
+
+/* Các quầng cực quang ảo lơ lửng */
+.auroraOrb {
+  position: absolute;
+  z-index: -1;
+  border-radius: 50%;
+  pointer-events: none;
+  filter: blur(68px);
+  opacity: light-dark(0.52, 0.42);
+  will-change: transform;
+}
+.orb1 {
+  width: 440px;
+  height: 440px;
+  top: -120px;
+  right: -60px;
+  background: radial-gradient(circle, rgba(34, 211, 238, 0.45), rgba(16, 185, 129, 0.25) 60%, transparent 75%);
+  animation: auroraFloat1 14s ease-in-out infinite alternate;
+}
+.orb2 {
+  width: 380px;
+  height: 380px;
+  bottom: -100px;
+  left: -80px;
+  background: radial-gradient(circle, rgba(74, 222, 128, 0.42), rgba(20, 184, 166, 0.22) 60%, transparent 75%);
+  animation: auroraFloat2 17s ease-in-out infinite alternate;
+}
+.orb3 {
+  width: 280px;
+  height: 280px;
+  top: 28%;
+  left: 44%;
+  background: radial-gradient(circle, rgba(56, 189, 248, 0.28), rgba(52, 211, 153, 0.16) 65%, transparent 80%);
+  animation: auroraFloat3 12s ease-in-out infinite alternate;
+}
+@keyframes auroraFloat1 {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  100% { transform: translate3d(-48px, 38px, 0) scale(1.14); }
+}
+@keyframes auroraFloat2 {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  100% { transform: translate3d(54px, -36px, 0) scale(1.12); }
+}
+@keyframes auroraFloat3 {
+  0% { transform: translate3d(0, 0, 0) scale(0.95); }
+  100% { transform: translate3d(-32px, -42px, 0) scale(1.18); }
+}
+
+/* Hạt ánh sáng sinh học (bioluminescent photons) */
+.particles {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  overflow: hidden;
+}
+.particle {
+  position: absolute;
+  bottom: -12px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #a7f3d0, var(--mantine-color-cyan-4));
+  box-shadow: 0 0 12px 2px rgba(45, 212, 191, 0.65);
+  opacity: 0;
+  animation: particleRise var(--dur, 10s) linear var(--delay, 0s) infinite;
+}
+@keyframes particleRise {
+  0% { transform: translateY(0) translateX(0) scale(0.6); opacity: 0; }
+  15% { opacity: 0.8; }
+  80% { opacity: 0.55; }
+  100% { transform: translateY(-560px) translateX(var(--drift, 24px)) scale(1.1); opacity: 0; }
+}
+
+.heroBadge {
+  border: 1px solid color-mix(in srgb, var(--mantine-color-teal-5) 38%, transparent);
+  box-shadow: 0 0 24px -4px color-mix(in srgb, var(--mantine-color-teal-5) 36%, transparent);
+  backdrop-filter: blur(8px);
 }
 
 .heroTitle {
@@ -30,10 +154,75 @@
 }
 
 .highlight {
-  background: linear-gradient(120deg, var(--mantine-color-leaf-6), var(--mantine-color-teal-5));
+  background: linear-gradient(
+    115deg,
+    var(--mantine-color-leaf-5) 0%,
+    var(--mantine-color-teal-4) 30%,
+    var(--mantine-color-cyan-4) 50%,
+    var(--mantine-color-leaf-5) 75%,
+    var(--mantine-color-teal-5) 100%
+  );
+  background-size: 240% 100%;
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
+  filter: drop-shadow(0 0 18px color-mix(in srgb, var(--mantine-color-teal-5) 28%, transparent));
+  animation: holoShimmer 6s ease-in-out infinite;
+}
+@keyframes holoShimmer {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+
+.glowBtn {
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 8px 26px -6px color-mix(in srgb, var(--mantine-color-leaf-6) 55%, transparent);
+  transition: transform 180ms ease, box-shadow 180ms ease;
+}
+.glowBtn::after {
+  content: '';
+  position: absolute;
+  inset: -40% auto -40% -60%;
+  width: 45%;
+  background: linear-gradient(105deg, transparent, rgba(255, 255, 255, 0.35), transparent);
+  transform: skewX(-20deg);
+  transition: left 550ms ease;
+}
+.glowBtn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 32px -4px color-mix(in srgb, var(--mantine-color-teal-5) 65%, transparent);
+}
+.glowBtn:hover::after {
+  left: 130%;
+}
+
+/* ================= Dải con số glassmorphism ================= */
+.statsCard {
+  position: relative;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--mantine-color-body) 84%, transparent);
+  backdrop-filter: blur(18px) saturate(160%);
+  border-color: color-mix(in srgb, var(--mantine-color-teal-5) 26%, var(--mantine-color-default-border));
+  box-shadow:
+    0 18px 44px -18px rgba(16, 185, 129, 0.25),
+    inset 0 1px 0 color-mix(in srgb, var(--mantine-color-cyan-4) 30%, transparent);
+}
+.statsCard::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -30%;
+  width: 40%;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--mantine-color-cyan-4), var(--mantine-color-leaf-4), transparent);
+  animation: topBeam 5s ease-in-out infinite;
+}
+@keyframes topBeam {
+  0% { left: -40%; opacity: 0; }
+  20% { opacity: 1; }
+  80% { opacity: 1; }
+  100% { left: 100%; opacity: 0; }
 }
 
 .section { scroll-margin-top: 72px; }
@@ -45,33 +234,164 @@
   letter-spacing: -0.01em;
 }
 
-.band { background: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-8)); }
-
-.dark { background: linear-gradient(160deg, #0f1f16, #0b1712); }
-
-.feature, .step {
-  height: 100%;
-  transition: transform 150ms ease, box-shadow 150ms ease, border-color 150ms ease;
+.band {
+  position: relative;
+  background:
+    radial-gradient(640px 260px at 50% 0%, color-mix(in srgb, var(--mantine-color-teal-5) 7%, transparent), transparent 70%),
+    light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-8));
 }
-.feature:hover {
-  transform: translateY(-3px);
-  box-shadow: var(--mantine-shadow-md);
+
+.dark {
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(780px 360px at 85% 15%, rgba(16, 185, 129, 0.16), transparent 65%),
+    radial-gradient(620px 320px at 12% 85%, rgba(6, 182, 212, 0.14), transparent 65%),
+    linear-gradient(160deg, #09150f, #061013 55%, #07140e);
+}
+.dark::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: radial-gradient(rgba(52, 211, 153, 0.16) 1px, transparent 1px);
+  background-size: 26px 26px;
+  mask-image: linear-gradient(to bottom, transparent, #000 20%, #000 80%, transparent);
+}
+
+/* ================= Thẻ Feature & Step với ánh sáng con trỏ ================= */
+.feature, .step {
+  position: relative;
+  overflow: hidden;
+  height: 100%;
+  background: color-mix(in srgb, var(--mantine-color-body) 88%, transparent);
+  backdrop-filter: blur(10px);
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 240ms ease, border-color 240ms ease;
+}
+.feature::before, .step::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    320px circle at var(--mx, 50%) var(--my, 50%),
+    color-mix(in srgb, var(--mantine-color-teal-4) 18%, transparent),
+    transparent 70%
+  );
+  transition: opacity 250ms ease;
+}
+.feature:hover::before, .step:hover::before {
+  opacity: 1;
+}
+.feature:hover, .step:hover {
+  transform: translateY(-5px);
+  box-shadow:
+    0 20px 40px -18px color-mix(in srgb, var(--mantine-color-teal-5) 32%, transparent),
+    0 0 0 1px color-mix(in srgb, var(--mantine-color-leaf-4) 45%, transparent);
   border-color: var(--mantine-color-leaf-4);
 }
 .stepNo { color: light-dark(var(--mantine-color-leaf-1), var(--mantine-color-dark-5)); }
 
-.demo { position: relative; }
-.demoRow { padding: 6px 8px; border-radius: 10px; transition: background 200ms ease, opacity 200ms ease; }
-.demoRow[data-state='idle'] { opacity: 0.45; }
-.demoRow[data-state='active'] { background: var(--mantine-color-leaf-light); }
+/* ================= LiveDemo Hologram ================= */
+.demoWrap {
+  position: relative;
+  animation: holoFloat 7s ease-in-out infinite;
+}
+@keyframes holoFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+.demoWrap::before {
+  content: '';
+  position: absolute;
+  inset: -14px;
+  border-radius: 26px;
+  z-index: -1;
+  background: linear-gradient(135deg, rgba(34, 197, 94, 0.25), rgba(6, 182, 212, 0.22), rgba(16, 185, 129, 0.16));
+  filter: blur(28px);
+  opacity: 0.75;
+  animation: glowPulse 5s ease-in-out infinite alternate;
+}
+@keyframes glowPulse {
+  from { opacity: 0.55; transform: scale(0.98); }
+  to { opacity: 0.9; transform: scale(1.02); }
+}
+
+.demo {
+  position: relative;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--mantine-color-body) 84%, transparent);
+  backdrop-filter: blur(20px) saturate(165%);
+  border-color: color-mix(in srgb, var(--mantine-color-teal-5) 34%, var(--mantine-color-default-border));
+  box-shadow:
+    0 24px 60px -18px rgba(16, 185, 129, 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+/* Tia sáng quét LiDAR qua màn hình LiveDemo */
+.scanBeam {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 76px;
+  pointer-events: none;
+  z-index: 2;
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    color-mix(in srgb, var(--mantine-color-cyan-4) 11%, transparent) 60%,
+    color-mix(in srgb, var(--mantine-color-leaf-4) 22%, transparent) 98%,
+    rgba(34, 211, 238, 0.55) 100%
+  );
+  animation: lidarScan 5.5s ease-in-out infinite;
+}
+@keyframes lidarScan {
+  0% { top: -80px; opacity: 0; }
+  12% { opacity: 1; }
+  88% { opacity: 0.9; }
+  100% { top: 105%; opacity: 0; }
+}
+
+.demoRow {
+  padding: 6px 8px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  transition: background 240ms ease, opacity 240ms ease, border-color 240ms ease, box-shadow 240ms ease;
+}
+.demoRow[data-state='idle'] { opacity: 0.42; }
+.demoRow[data-state='active'] {
+  background: var(--mantine-color-leaf-light);
+  border-color: color-mix(in srgb, var(--mantine-color-leaf-5) 45%, transparent);
+  box-shadow: 0 0 18px -4px color-mix(in srgb, var(--mantine-color-leaf-5) 40%, transparent);
+}
 
 .pulse { animation: pulse 900ms ease-in-out infinite; }
-@keyframes pulse { 50% { transform: scale(1.6); opacity: 0.5; } }
+@keyframes pulse { 50% { transform: scale(1.7); opacity: 0.45; } }
+
+/* ================= Mockups kính ảo ================= */
+.glassMock {
+  position: relative;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--mantine-color-body) 88%, transparent);
+  backdrop-filter: blur(16px);
+  border-color: color-mix(in srgb, var(--mantine-color-teal-5) 26%, var(--mantine-color-default-border));
+  box-shadow: 0 22px 48px -20px color-mix(in srgb, var(--mantine-color-teal-5) 28%, transparent);
+  transition: transform 260ms ease, box-shadow 260ms ease;
+}
+.glassMock:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 28px 56px -18px color-mix(in srgb, var(--mantine-color-cyan-5) 34%, transparent);
+}
 
 .code {
-  background: #050d09;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  position: relative;
+  overflow: hidden;
+  background: #040b08;
+  border: 1px solid rgba(52, 211, 153, 0.26);
   color: #c8f0d2;
+  box-shadow:
+    0 24px 50px -20px rgba(16, 185, 129, 0.35),
+    inset 0 1px 0 rgba(52, 211, 153, 0.2);
 }
 .code pre {
   margin: 0;
@@ -82,13 +402,21 @@
   word-break: break-word;
 }
 
-.qr {
+.qrBox {
+  position: relative;
   flex: none;
-  width: 76px;
-  height: 76px;
-  border-radius: 8px;
+  width: 78px;
+  height: 78px;
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: 0 0 22px -4px color-mix(in srgb, var(--mantine-color-leaf-5) 45%, transparent);
+}
+.qr {
+  width: 100%;
+  height: 100%;
+  border-radius: 10px;
   border: 6px solid var(--mantine-color-body);
-  outline: 1px solid var(--mantine-color-default-border);
+  outline: 1px solid color-mix(in srgb, var(--mantine-color-leaf-5) 40%, var(--mantine-color-default-border));
   background:
     conic-gradient(from 90deg at 1px 1px, transparent 90deg, var(--mantine-color-text) 0) 0 0 / 8px 8px,
     var(--mantine-color-body);
@@ -99,14 +427,46 @@
     repeating-linear-gradient(45deg, #000 0 4px, transparent 4px 9px),
     repeating-linear-gradient(-45deg, #000 0 3px, transparent 3px 7px);
 }
+.qrScan {
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #22d3ee, #4ade80, transparent);
+  box-shadow: 0 0 10px 2px rgba(34, 211, 238, 0.85);
+  animation: qrSweep 2.6s ease-in-out infinite alternate;
+}
+@keyframes qrSweep {
+  from { top: 8px; }
+  to { top: 68px; }
+}
 
+.phoneWrap {
+  position: relative;
+}
+.phoneWrap::before {
+  content: '';
+  position: absolute;
+  inset: 12% 18%;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(34, 211, 238, 0.3), rgba(34, 197, 94, 0.25), transparent 72%);
+  filter: blur(40px);
+  z-index: 0;
+  animation: glowPulse 4.5s ease-in-out infinite alternate;
+}
 .phone {
+  position: relative;
+  z-index: 1;
   width: min(300px, 100%);
   margin-inline: auto;
   padding: 12px;
   border-radius: 40px;
-  background: #121614;
-  box-shadow: 0 30px 60px -20px rgba(0, 0, 0, 0.45);
+  background: linear-gradient(155deg, #1b2420, #0d1210);
+  border: 1px solid rgba(52, 211, 153, 0.3);
+  box-shadow:
+    0 32px 64px -18px rgba(0, 0, 0, 0.52),
+    0 0 32px -8px rgba(16, 185, 129, 0.35);
+  animation: holoFloat 8s ease-in-out infinite;
 }
 .phoneScreen {
   border-radius: 30px;
@@ -121,6 +481,7 @@
   border-radius: 20px;
   background: var(--mantine-color-gray-4);
   position: relative;
+  transition: background 200ms ease, box-shadow 200ms ease;
 }
 .toggle::after {
   content: '';
@@ -131,14 +492,81 @@
   height: 13px;
   border-radius: 50%;
   background: white;
+  transition: left 200ms ease;
 }
-.toggle[data-on] { background: var(--mantine-color-leaf-6); }
+.toggle[data-on] {
+  background: var(--mantine-color-leaf-6);
+  box-shadow: 0 0 12px rgba(34, 197, 94, 0.7);
+}
 .toggle[data-on]::after { left: 15px; }
 
+/* ================= CTA với dải cực quang ================= */
 .cta {
-  background: linear-gradient(135deg, var(--mantine-color-leaf-7), var(--mantine-color-teal-8));
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, #0b5d3b, #0d9488 55%, #0284c7);
+  background-size: 180% 180%;
+  animation: ctaShift 10s ease-in-out infinite alternate;
   color: white;
   border-radius: 28px;
+  box-shadow: 0 28px 60px -20px rgba(13, 148, 136, 0.55);
+}
+@keyframes ctaShift {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 100% 50%; }
+}
+.cta::before {
+  content: '';
+  position: absolute;
+  top: -60%;
+  left: -30%;
+  width: 55%;
+  height: 220%;
+  background: radial-gradient(ellipse, rgba(255, 255, 255, 0.22), transparent 68%);
+  transform: rotate(22deg);
+  pointer-events: none;
+  animation: ctaSweep 9s ease-in-out infinite alternate;
+}
+@keyframes ctaSweep {
+  from { transform: translateX(-15%) rotate(22deg); }
+  to { transform: translateX(180%) rotate(22deg); }
 }
 
 .footer { border-top: 1px solid var(--mantine-color-default-border); }
+
+/* ================= Scroll reveal ================= */
+.reveal {
+  opacity: 0;
+  transform: translateY(22px) scale(0.985);
+  transition: opacity 600ms cubic-bezier(0.22, 1, 0.36, 1), transform 600ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition-delay: var(--reveal-delay, 0ms);
+}
+.reveal[data-visible='true'] {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+/* ================= Tôn trọng prefers-reduced-motion ================= */
+@media (prefers-reduced-motion: reduce) {
+  .heroGrid,
+  .auroraOrb,
+  .particle,
+  .highlight,
+  .statsCard::before,
+  .demoWrap,
+  .demoWrap::before,
+  .scanBeam,
+  .pulse,
+  .qrScan,
+  .phoneWrap::before,
+  .phone,
+  .cta,
+  .cta::before {
+    animation: none !important;
+  }
+  .reveal {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+}

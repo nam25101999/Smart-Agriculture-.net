@@ -35,9 +35,13 @@ public class NotificationDispatcher(
         if (alert?.Zone?.Farm == null || alert.IsResolved) return;
 
         var farm = alert.Zone.Farm;
+        var memberIds = await uow.FarmMembers.QueryNoTracking()
+            .Where(m => m.FarmId == farm.Id && m.Role >= FarmRole.Worker)
+            .Select(m => m.UserId)
+            .ToListAsync(ct);
         var recipients = await uow.Users.QueryNoTracking()
             .Where(u => u.IsActive && u.NotifyMinSeverity <= alert.Severity &&
-                        (u.Id == farm.UserId ||
+                        (u.Id == farm.UserId || memberIds.Contains(u.Id) ||
                          (alert.Severity == AlertSeverity.Critical && (u.Role == Roles.Admin || u.Role == Roles.Manager))))
             .ToListAsync(ct);
 

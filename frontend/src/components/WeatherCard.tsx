@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import dayjs from 'dayjs';
 import { api } from '../api/client';
 import type { Farm, Weather } from '../api/types';
+import { useI18n } from '../i18n/I18nContext';
 import { fmtNumber } from '../lib/format';
 import { ErrorAlert, Loading } from './ui';
 
@@ -11,6 +12,7 @@ const icon = (code?: number | null) =>
   code == null ? '🌤️' : code === 0 ? '☀️' : code <= 2 ? '🌤️' : code === 3 ? '☁️' : code <= 48 ? '🌫️' : code <= 67 ? '🌧️' : code <= 77 ? '🌨️' : code <= 82 ? '🌦️' : '⛈️';
 
 export function WeatherCard({ farm }: { farm: Farm }) {
+  const { t } = useI18n();
   const hasCoords = farm.latitude != null && farm.longitude != null;
   const q = useQuery({
     queryKey: ['weather', farm.id], enabled: hasCoords, retry: false, staleTime: 15 * 60_000,
@@ -20,17 +22,17 @@ export function WeatherCard({ farm }: { farm: Farm }) {
   return (
     <Card>
       <Group justify="space-between" mb="md">
-        <Text fw={600}>Thời tiết</Text>
+        <Text fw={600}>{t('weather.title')}</Text>
         {q.data && (
           <Badge leftSection={<IconCloudRain size={12} />} color={q.data.rainNext24hMm >= 5 ? 'blue' : 'gray'}>
-            Mưa 24h tới: {fmtNumber(q.data.rainNext24hMm, 1)} mm
+            {t('weather.rain24h', { v: fmtNumber(q.data.rainNext24hMm, 1) })}
           </Badge>
         )}
       </Group>
       {!hasCoords ? (
         <Group gap="sm" wrap="nowrap">
           <ThemeIcon variant="light" color="gray" size="lg"><IconMapPinOff size={18} /></ThemeIcon>
-          <Text fz="sm" c="dimmed">Thêm tọa độ (nút “Sửa”) để xem dự báo và tự động hoãn tưới khi trời mưa.</Text>
+          <Text fz="sm" c="dimmed">{t('weather.addCoordsHint')}</Text>
         </Group>
       ) : q.isPending ? <Loading h={120} /> : q.isError ? <ErrorAlert error={q.error} /> : (
         <Stack gap="md">
@@ -44,8 +46,8 @@ export function WeatherCard({ farm }: { farm: Farm }) {
                 </div>
               </Group>
               <Stack gap={4}>
-                <Group gap={6}><IconTemperature size={15} /><Text fz="sm">Độ ẩm {fmtNumber(q.data.current.humidityPercent)}%</Text></Group>
-                <Group gap={6}><IconWind size={15} /><Text fz="sm">Gió {fmtNumber(q.data.current.windSpeedKmh)} km/h</Text></Group>
+                <Group gap={6}><IconTemperature size={15} /><Text fz="sm">{t('weather.humidity', { v: fmtNumber(q.data.current.humidityPercent) })}</Text></Group>
+                <Group gap={6}><IconWind size={15} /><Text fz="sm">{t('weather.wind', { v: fmtNumber(q.data.current.windSpeedKmh) })}</Text></Group>
               </Stack>
             </Group>
           )}

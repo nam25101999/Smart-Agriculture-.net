@@ -1,10 +1,8 @@
 using SmartFarm.Api.Common;
-using SmartFarm.Api.Data;
 using SmartFarm.Api.DTOs;
 using SmartFarm.Api.Entities;
-using Microsoft.EntityFrameworkCore;
-
 using SmartFarm.Api.Repositories;
+using Microsoft.EntityFrameworkCore;
 
 namespace SmartFarm.Api.Services;
 
@@ -17,13 +15,20 @@ public interface IHarvestRecordService
     Task DeleteAsync(int id, CancellationToken ct = default);
 }
 
-public class HarvestRecordService(IUnitOfWork uow, IAccessService access, IFileService files) : IHarvestRecordService
+public class HarvestRecordService(
+    IUnitOfWork uow,
+    IAccessService access,
+    ICurrentUser currentUser,
+    IFileService files) : IHarvestRecordService
 {
     private IQueryable<HarvestRecord> Scoped()
     {
         var seasonIds = access.Seasons().Select(s => s.Id);
         return uow.HarvestRecords.Query().Where(h => seasonIds.Contains(h.PlantingSeasonId));
     }
+
+    private Task<HarvestRecord?> FindTrackedAsync(int id, CancellationToken ct) =>
+        Scoped().FirstOrDefaultAsync(h => h.Id == id, ct);
 
     public async Task<PagedResult<HarvestRecord>> GetPagedAsync(HarvestQuery q, CancellationToken ct = default, int maxPageSize = 500)
     {
@@ -32,20 +37,58 @@ public class HarvestRecordService(IUnitOfWork uow, IAccessService access, IFileS
         if (q.FarmId.HasValue) query = query.Where(h => h.PlantingSeason!.Zone!.FarmId == q.FarmId);
         if (q.From.HasValue) query = query.Where(h => h.HarvestDate >= q.From);
         if (q.To.HasValue) query = query.Where(h => h.HarvestDate <= q.To);
-        return await query.OrderByDescending(h => h.HarvestDate).ThenByDescending(h => h.Id).ToPagedAsync(q, ct, maxPageSize);
+        var page = await query.OrderByDescending(h => h.HarvestDate).ThenByDescending(h => h.Id).ToPagedAsync(q, ct, maxPageSize);
+
+        if (page.Items.Count > 0 && !currentUser.CanAccessAllFarms)
+        {
+            var seasonIds = page.Items.Select(h => h.PlantingSeasonId).Distinct().ToList();
+            var allowedSeasons = (await access.FinanceSeasons()
+                .Where(s => seasonIds.Contains(s.Id))
+                .Select(s => s.Id)
+                .ToListAsync(ct)).ToHashSet();
+            foreach (var h in page.Items)
+            {
+                if (!allowedSeasons.Contains(h.PlantingSeasonId)) h.UnitPrice = null;
+            }
+        }
+        return page;
     }
 
-    public async Task<HarvestRecord> GetByIdAsync(int id, CancellationToken ct = default) =>
-        await Scoped().FirstOrDefaultAsync(h => h.Id == id, ct)
-        ?? throw new NotFoundException($"Không tìm thấy nhật ký thu hoạch #{id}");
+    public async Task<HarvestRecord> GetByIdAsync(int id, CancellationToken ct = default)
+    {
+        var record = await Scoped().AsNoTracking().FirstOrDefaultAsync(h => h.Id == id, ct)
+            ?? throw new NotFoundException($"Không tìm thấy nhật ký thu hoạch #{id}");
+        if (!currentUser.CanAccessAllFarms &&
+            !await access.FinanceSeasons().AnyAsync(s => s.Id == record.PlantingSeasonId, ct))
+        {
+            record.UnitPrice = null;
+        }
+        return record;
+    }
 
     public async Task<HarvestRecord> CreateAsync(CreateHarvestRecordDto dto, CancellationToken ct = default)
     {
         var season = await access.GetSeasonAsync(dto.PlantingSeasonId, ct);
-        if (season.Status is SeasonStatus.Planned or SeasonStatus.Failed)
+        var farmId = await uow.Zones.QueryNoTracking().Where(z => z.Id == season.ZoneId).Select(z => z.FarmId).FirstAsync(ct);
+        await access.EnsureCanOperateFarmAsync(farmId, ct);
+
+        if (season.Status is SeasonStatus.Completed or SeasonStatus.Failed)
+        {
+            if (!currentUser.CanAccessAllFarms)
+                throw new ForbiddenException("Vụ mùa đã kết thúc, chỉ Admin hoặc Manager mới có quyền bổ sung dữ liệu thu hoạch");
+            if (season.Status == SeasonStatus.Failed)
+                throw new BadRequestException($"Không thể ghi nhận thu hoạch cho vụ mùa ở trạng thái {season.Status}");
+        }
+        else if (season.Status == SeasonStatus.Planned)
+        {
             throw new BadRequestException($"Không thể ghi nhận thu hoạch cho vụ mùa ở trạng thái {season.Status}");
+        }
+
         if (dto.HarvestDate < season.StartDate)
             throw new BadRequestException("Ngày thu hoạch không thể trước ngày bắt đầu vụ mùa");
+
+        if (dto.UnitPrice is > 0 && !await access.CanViewFinanceAsync(farmId, ct))
+            throw new ForbiddenException("Chỉ chủ nông trại hoặc quản lý mới được nhập đơn giá thu hoạch");
 
         // Lần thu hoạch đầu tiên tự chuyển vụ sang "Đang thu hoạch"
         if (season.Status == SeasonStatus.Growing) season.Status = SeasonStatus.Harvesting;
@@ -70,8 +113,13 @@ public class HarvestRecordService(IUnitOfWork uow, IAccessService access, IFileS
 
     public async Task<HarvestRecord> UpdateAsync(int id, UpdateHarvestRecordDto dto, CancellationToken ct = default)
     {
-        var record = await GetByIdAsync(id, ct);
-        var season = await uow.PlantingSeasons.Query().FirstAsync(s => s.Id == record.PlantingSeasonId, ct);
+        var record = await FindTrackedAsync(id, ct)
+            ?? throw new NotFoundException($"Không tìm thấy nhật ký thu hoạch #{id}");
+        var season = await uow.PlantingSeasons.Query().Include(s => s.Zone).FirstAsync(s => s.Id == record.PlantingSeasonId, ct);
+
+        await access.EnsureCanManageFarmAsync(season.Zone!.FarmId, ct);
+        if (!currentUser.CanAccessAllFarms && season.Status is SeasonStatus.Completed or SeasonStatus.Failed)
+            throw new ForbiddenException("Vụ mùa đã kết thúc, chỉ Admin hoặc Manager mới có quyền chỉnh sửa dữ liệu thu hoạch");
 
         season.ActualYieldKg += dto.QuantityKg - record.QuantityKg;
         record.HarvestDate = dto.HarvestDate;
@@ -86,8 +134,14 @@ public class HarvestRecordService(IUnitOfWork uow, IAccessService access, IFileS
 
     public async Task DeleteAsync(int id, CancellationToken ct = default)
     {
-        var record = await GetByIdAsync(id, ct);
-        var season = await uow.PlantingSeasons.Query().FirstAsync(s => s.Id == record.PlantingSeasonId, ct);
+        var record = await FindTrackedAsync(id, ct)
+            ?? throw new NotFoundException($"Không tìm thấy nhật ký thu hoạch #{id}");
+        var season = await uow.PlantingSeasons.Query().Include(s => s.Zone).FirstAsync(s => s.Id == record.PlantingSeasonId, ct);
+
+        await access.EnsureCanManageFarmAsync(season.Zone!.FarmId, ct);
+        if (!currentUser.CanAccessAllFarms && season.Status is SeasonStatus.Completed or SeasonStatus.Failed)
+            throw new ForbiddenException("Vụ mùa đã kết thúc, chỉ Admin hoặc Manager mới có quyền xóa dữ liệu thu hoạch");
+
         season.ActualYieldKg = Math.Max(0, season.ActualYieldKg - record.QuantityKg);
         uow.HarvestRecords.Remove(record);
         await uow.SaveChangesAsync(ct);

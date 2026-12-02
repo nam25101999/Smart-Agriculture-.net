@@ -124,6 +124,7 @@ public class SensorDataService(IUnitOfWork uow, IAccessService access, ISensorPr
         var code = dto.DeviceCode.Trim().ToUpperInvariant();
         var device = await access.Devices().Include(d => d.Zone).FirstOrDefaultAsync(d => d.DeviceCode == code, ct)
                      ?? throw new NotFoundException($"Không tìm thấy thiết bị {code}");
+        await access.EnsureCanOperateFarmAsync(device.Zone!.FarmId, ct);
 
         return await processing.IngestAsync(device, new TelemetryDto
         {

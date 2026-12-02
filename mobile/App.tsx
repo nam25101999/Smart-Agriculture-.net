@@ -10,13 +10,17 @@ import { ApiError, api } from './src/api/client';
 import type { AlertCount } from './src/api/types';
 import { AuthProvider, useAuth } from './src/auth/AuthContext';
 import { Loading } from './src/components/ui';
-import type { FarmStackParams } from './src/navigation';
+import { I18nProvider, useI18n } from './src/i18n';
+import type { FarmStackParams, SeasonStackParams } from './src/navigation';
 import { useRealtime } from './src/realtime';
 import AccountScreen from './src/screens/AccountScreen';
 import AlertsScreen from './src/screens/AlertsScreen';
 import DashboardScreen from './src/screens/DashboardScreen';
+import FarmMembersScreen from './src/screens/FarmMembersScreen';
 import { FarmDetailScreen, FarmsScreen } from './src/screens/FarmsScreen';
 import LoginScreen from './src/screens/LoginScreen';
+import SeasonDetailScreen from './src/screens/SeasonDetailScreen';
+import SeasonsScreen from './src/screens/SeasonsScreen';
 import ZoneScreen from './src/screens/ZoneScreen';
 import { useTheme } from './src/theme';
 
@@ -29,7 +33,6 @@ const queryClient = new QueryClient({
   },
 });
 
-// Làm mới dữ liệu khi app quay lại từ nền
 function useAppFocus() {
   useEffect(() => {
     if (Platform.OS === 'web') return;
@@ -40,40 +43,56 @@ function useAppFocus() {
 
 const Tab = createBottomTabNavigator();
 const FarmStack = createNativeStackNavigator<FarmStackParams>();
+const SeasonStack = createNativeStackNavigator<SeasonStackParams>();
 
-const icon = (glyph: string) => ({ color }: { color: string }) => <Text style={{ color, fontSize: 20 }}>{glyph}</Text>;
+const icon = (glyph: string) => ({ color }: { color: string }) => <Text style={{ color, fontSize: 19 }}>{glyph}</Text>;
 
 function FarmsTab() {
-  const t = useTheme();
+  const theme = useTheme();
+  const { t } = useI18n();
   return (
-    <FarmStack.Navigator screenOptions={{ headerStyle: { backgroundColor: t.card }, headerTintColor: t.text, headerBackTitle: 'Quay lại' }}>
-      <FarmStack.Screen name="Farms" component={FarmsScreen} options={{ title: 'Nông trại' }} />
+    <FarmStack.Navigator screenOptions={{ headerStyle: { backgroundColor: theme.card }, headerTintColor: theme.text, headerBackTitle: t('nav.back') }}>
+      <FarmStack.Screen name="Farms" component={FarmsScreen} options={{ title: t('tab.farms') }} />
       <FarmStack.Screen name="FarmDetail" component={FarmDetailScreen} options={({ route }) => ({ title: route.params.name })} />
+      <FarmStack.Screen name="FarmMembers" component={FarmMembersScreen} options={{ title: t('nav.members') }} />
       <FarmStack.Screen name="Zone" component={ZoneScreen} options={({ route }) => ({ title: route.params.name })} />
     </FarmStack.Navigator>
   );
 }
 
+function SeasonsTab() {
+  const theme = useTheme();
+  const { t } = useI18n();
+  return (
+    <SeasonStack.Navigator screenOptions={{ headerStyle: { backgroundColor: theme.card }, headerTintColor: theme.text, headerBackTitle: t('nav.back') }}>
+      <SeasonStack.Screen name="Seasons" component={SeasonsScreen} options={{ title: t('tab.seasons') }} />
+      <SeasonStack.Screen name="SeasonDetail" component={SeasonDetailScreen} options={({ route }) => ({ title: route.params.code ?? t('nav.seasonDetail') })} />
+    </SeasonStack.Navigator>
+  );
+}
+
 function MainTabs() {
-  const t = useTheme();
+  const theme = useTheme();
+  const { t } = useI18n();
   const { user } = useAuth();
   const realtime = useRealtime(user);
   const alerts = useQuery({ queryKey: ['alerts', 'count'], queryFn: () => api.get<AlertCount>('/api/alerts/unresolved-count'), refetchInterval: 60_000 });
   return (
     <Tab.Navigator screenOptions={{
-      tabBarActiveTintColor: t.primary,
-      tabBarInactiveTintColor: t.muted,
-      tabBarStyle: { backgroundColor: t.card, borderTopColor: t.line },
-      headerStyle: { backgroundColor: t.card },
-      headerTintColor: t.text,
+      tabBarActiveTintColor: theme.primary,
+      tabBarInactiveTintColor: theme.muted,
+      tabBarStyle: { backgroundColor: theme.card, borderTopColor: theme.line },
+      headerStyle: { backgroundColor: theme.card },
+      headerTintColor: theme.text,
     }}>
-      <Tab.Screen name="Dashboard" component={DashboardScreen} options={{ title: 'Tổng quan', tabBarIcon: icon('◎') }} />
-      <Tab.Screen name="FarmsTab" component={FarmsTab} options={{ title: 'Nông trại', headerShown: false, tabBarIcon: icon('⌂') }} />
+      <Tab.Screen name="Dashboard" component={DashboardScreen} options={{ title: t('tab.overview'), tabBarIcon: icon('◎') }} />
+      <Tab.Screen name="FarmsTab" component={FarmsTab} options={{ title: t('tab.farms'), headerShown: false, tabBarIcon: icon('⌂') }} />
+      <Tab.Screen name="SeasonsTab" component={SeasonsTab} options={{ title: t('tab.seasons'), headerShown: false, tabBarIcon: icon('🌱') }} />
       <Tab.Screen name="Alerts" component={AlertsScreen} options={{
-        title: 'Cảnh báo', tabBarIcon: icon('⚠'),
+        title: t('tab.alerts'), tabBarIcon: icon('⚠'),
         tabBarBadge: alerts.data?.total ? alerts.data.total : undefined,
       }} />
-      <Tab.Screen name="Account" options={{ title: 'Tài khoản', tabBarIcon: icon('☺') }}>
+      <Tab.Screen name="Account" options={{ title: t('tab.account'), tabBarIcon: icon('☺') }}>
         {() => <AccountScreen realtime={realtime} />}
       </Tab.Screen>
     </Tab.Navigator>
@@ -83,12 +102,12 @@ function MainTabs() {
 function Root() {
   const { ready, user } = useAuth();
   const scheme = useColorScheme();
-  const t = useTheme();
+  const theme = useTheme();
   useAppFocus();
   if (!ready) return <Loading />;
   const navTheme = scheme === 'dark' ? DarkTheme : DefaultTheme;
   return (
-    <NavigationContainer theme={{ ...navTheme, colors: { ...navTheme.colors, primary: t.primary, background: t.bg, card: t.card, border: t.line, text: t.text } }}>
+    <NavigationContainer theme={{ ...navTheme, colors: { ...navTheme.colors, primary: theme.primary, background: theme.bg, card: theme.card, border: theme.line, text: theme.text } }}>
       {user ? <MainTabs /> : <LoginScreen />}
     </NavigationContainer>
   );
@@ -97,12 +116,14 @@ function Root() {
 export default function App() {
   return (
     <SafeAreaProvider>
-      <QueryClientProvider client={queryClient}>
-        <AuthProvider>
-          <StatusBar style="auto" />
-          <Root />
-        </AuthProvider>
-      </QueryClientProvider>
+      <I18nProvider>
+        <QueryClientProvider client={queryClient}>
+          <AuthProvider>
+            <StatusBar style="auto" />
+            <Root />
+          </AuthProvider>
+        </QueryClientProvider>
+      </I18nProvider>
     </SafeAreaProvider>
   );
 }

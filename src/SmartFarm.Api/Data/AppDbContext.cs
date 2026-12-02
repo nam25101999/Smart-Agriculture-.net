@@ -59,6 +59,7 @@ public class AppDbContext : DbContext
     public DbSet<User> Users => Set<User>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<Farm> Farms => Set<Farm>();
+    public DbSet<FarmMember> FarmMembers => Set<FarmMember>();
     public DbSet<Zone> Zones => Set<Zone>();
     public DbSet<Crop> Crops => Set<Crop>();
     public DbSet<PlantingSeason> PlantingSeasons => Set<PlantingSeason>();
@@ -138,6 +139,15 @@ public class AppDbContext : DbContext
         modelBuilder.Entity<Farm>()
             .HasOne(f => f.User).WithMany(u => u.Farms)
             .HasForeignKey(f => f.UserId).OnDelete(DeleteBehavior.SetNull);
+
+        modelBuilder.Entity<FarmMember>(e =>
+        {
+            e.HasIndex(m => new { m.FarmId, m.UserId }).IsUnique();
+            e.HasOne(m => m.Farm).WithMany(f => f.Members)
+                .HasForeignKey(m => m.FarmId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(m => m.User).WithMany(u => u.FarmMemberships)
+                .HasForeignKey(m => m.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
 
         modelBuilder.Entity<Zone>()
             .HasOne(z => z.Farm).WithMany(f => f.Zones)

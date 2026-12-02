@@ -1,5 +1,6 @@
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
+import { getFormatLang } from '../utils/format';
 import type { LoginResponse, User } from './types';
 
 // SecureStore không có trên web (chỉ dùng web để xem thử) => dùng localStorage
@@ -63,12 +64,18 @@ export class ApiError extends Error {
 }
 
 async function toError(res: Response): Promise<ApiError> {
+  const en = getFormatLang() === 'en';
   try {
     const body = await res.json();
     const first = body.errors ? (Object.values(body.errors).flat()[0] as string) : undefined;
-    return new ApiError(res.status, body.detail ?? first ?? body.title ?? `Lỗi ${res.status}`);
+    return new ApiError(res.status, body.detail ?? first ?? body.title ?? (en ? `Error ${res.status}` : `Lỗi ${res.status}`));
   } catch {
-    return new ApiError(res.status, res.status === 429 ? 'Thao tác quá nhanh, thử lại sau' : `Lỗi ${res.status}`);
+    return new ApiError(
+      res.status,
+      res.status === 429
+        ? (en ? 'Too many requests, try again later' : 'Thao tác quá nhanh, thử lại sau')
+        : (en ? `Error ${res.status}` : `Lỗi ${res.status}`),
+    );
   }
 }
 
@@ -104,14 +111,15 @@ const withQuery = (path: string, query?: Query) => {
 };
 
 async function send(path: string, init: RequestInit = {}, retry = true): Promise<Response> {
-  if (!baseUrl) throw new ApiError(0, 'Chưa cấu hình địa chỉ máy chủ');
+  const en = getFormatLang() === 'en';
+  if (!baseUrl) throw new ApiError(0, en ? 'Server URL not configured' : 'Chưa cấu hình địa chỉ máy chủ');
   const headers = new Headers(init.headers);
   if (session) headers.set('Authorization', `Bearer ${session.token}`);
   let res: Response;
   try {
     res = await fetch(`${baseUrl}${path}`, { ...init, headers });
   } catch {
-    throw new ApiError(0, 'Không kết nối được máy chủ. Kiểm tra mạng và địa chỉ máy chủ.');
+    throw new ApiError(0, en ? 'Cannot connect to server. Check network and URL.' : 'Không kết nối được máy chủ. Kiểm tra mạng và địa chỉ máy chủ.');
   }
   if (res.status === 401 && retry && session) {
     if (await refreshToken()) return send(path, init, false);
@@ -121,17 +129,35 @@ async function send(path: string, init: RequestInit = {}, retry = true): Promise
   return res;
 }
 
+const jsonReq = (method: string, path: string, body?: unknown) =>
+  send(path, {
+    method,
+    headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+
 export const api = {
   get: async <T>(path: string, query?: Query): Promise<T> => (await send(withQuery(path, query))).json(),
   post: async <T = void>(path: string, body?: unknown): Promise<T> => {
-    const res = await send(path, {
-      method: 'POST',
-      headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
+    const res = await jsonReq('POST', path, body);
     return res.status === 204 ? (undefined as T) : res.json();
   },
+  put: async <T = void>(path: string, body?: unknown): Promise<T> => {
+    const res = await jsonReq('PUT', path, body);
+    return res.status === 204 ? (undefined as T) : res.json();
+  },
+  del: async (path: string): Promise<void> => { await send(path, { method: 'DELETE' }); },
   upload: async <T>(path: string, form: FormData): Promise<T> => (await send(path, { method: 'POST', body: form })).json(),
+  dataUri: async (path: string): Promise<string> => {
+    const res = await send(path);
+    const blob = await res.blob();
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onloadend = () => resolve(String(reader.result));
+      reader.onerror = () => reject(new Error('Read failed'));
+      reader.readAsDataURL(blob);
+    });
+  },
 };
 
 export async function login(server: string, email: string, password: string) {
@@ -143,12 +169,31 @@ export async function login(server: string, email: string, password: string) {
       body: JSON.stringify({ email, password }),
     });
   } catch {
-    throw new ApiError(0, 'Không kết nối được máy chủ. Kiểm tra địa chỉ (vd. http://192.168.1.10:5153).');
+    throw new ApiError(0, getFormatLang() === 'en'
+      ? 'Cannot reach server. Check URL (e.g. http://192.168.1.10:5153).'
+      : 'Không kết nối được máy chủ. Kiểm tra địa chỉ (vd. http://192.168.1.10:5153).');
   }
   if (!res.ok) throw await toError(res);
   const data = (await res.json()) as LoginResponse;
   await setSession({ token: data.token, refreshToken: data.refreshToken, user: data.user });
   return data.user;
+}
+
+export async function register(server: string, fullName: string, email: string, password: string, phoneNumber?: string) {
+  await setBaseUrl(server);
+  let res: Response;
+  try {
+    res = await fetch(`${baseUrl}/api/auth/register`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fullName, email, password, phoneNumber: phoneNumber || null }),
+    });
+  } catch {
+    throw new ApiError(0, getFormatLang() === 'en'
+      ? 'Cannot reach server. Check URL (e.g. http://192.168.1.10:5153).'
+      : 'Không kết nối được máy chủ. Kiểm tra địa chỉ (vd. http://192.168.1.10:5153).');
+  }
+  if (!res.ok) throw await toError(res);
+  return login(server, email, password);
 }
 
 export async function logout() {

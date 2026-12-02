@@ -6,6 +6,8 @@ import { modals } from '@mantine/modals';
 import { IconAlertTriangle, IconInbox } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import { useI18n } from '../i18n/I18nContext';
+import { getFormatLang } from '../lib/format';
 import { errorMessage } from '../lib/notify';
 
 export function PageHeader({ title, description, actions, crumbs }: {
@@ -51,7 +53,8 @@ export function Loading({ h = 160 }: { h?: number }) {
 }
 
 export function ErrorAlert({ error }: { error: unknown }) {
-  return <Alert color="red" variant="light" icon={<IconAlertTriangle size={18} />} title="Không tải được dữ liệu">{errorMessage(error)}</Alert>;
+  const { t } = useI18n();
+  return <Alert color="red" variant="light" icon={<IconAlertTriangle size={18} />} title={t('common.loadErrorTitle')}>{errorMessage(error)}</Alert>;
 }
 
 export function EmptyState({ title, description, action, icon }: { title: string; description?: ReactNode; action?: ReactNode; icon?: ReactNode }) {
@@ -82,15 +85,28 @@ export function Pager({ page, total, onChange }: { page: number; total: number; 
 
 /** Hộp thoại xác nhận xóa */
 export function confirmDelete(what: string, onConfirm: () => void, extra?: string) {
+  const en = getFormatLang() === 'en';
   modals.openConfirmModal({
-    title: 'Xác nhận xóa',
-    children: <Text fz="sm">Bạn chắc chắn muốn xóa <b>{what}</b>?{extra ? ` ${extra}` : ''} Thao tác này không thể hoàn tác.</Text>,
-    labels: { confirm: 'Xóa', cancel: 'Hủy' },
+    title: en ? 'Confirm delete' : 'Xác nhận xóa',
+    children: (
+      <Text fz="sm">
+        {en ? 'Are you sure you want to delete ' : 'Bạn chắc chắn muốn xóa '}
+        <b>{what}</b>?{extra ? ` ${extra}` : ''} {en ? 'This action cannot be undone.' : 'Thao tác này không thể hoàn tác.'}
+      </Text>
+    ),
+    labels: { confirm: en ? 'Delete' : 'Xóa', cancel: en ? 'Cancel' : 'Hủy' },
     confirmProps: { color: 'red' },
     onConfirm,
   });
 }
 
 export function confirmAction(title: string, message: ReactNode, confirm: string, onConfirm: () => void, color = 'leaf') {
-  modals.openConfirmModal({ title, children: <Text fz="sm">{message}</Text>, labels: { confirm, cancel: 'Hủy' }, confirmProps: { color }, onConfirm });
+  const en = getFormatLang() === 'en';
+  modals.openConfirmModal({
+    title,
+    children: <Text fz="sm">{message}</Text>,
+    labels: { confirm, cancel: en ? 'Cancel' : 'Hủy' },
+    confirmProps: { color },
+    onConfirm,
+  });
 }

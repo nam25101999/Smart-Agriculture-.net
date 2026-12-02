@@ -19,10 +19,11 @@ public interface IFarmRepository : IRepository<Farm>
 public class FarmRepository(AppDbContext context) : Repository<Farm>(context), IFarmRepository
 {
     public Task<List<int>> GetIdsOwnedByAsync(int userId, CancellationToken ct = default) =>
-        Set.Where(f => f.UserId == userId).Select(f => f.Id).ToListAsync(ct);
+        Set.Where(f => f.UserId == userId || f.Members.Any(m => m.UserId == userId))
+            .Select(f => f.Id).ToListAsync(ct);
 
     public Task<bool> IsOwnedByAsync(int farmId, int userId, CancellationToken ct = default) =>
-        Set.AnyAsync(f => f.Id == farmId && f.UserId == userId, ct);
+        Set.AnyAsync(f => f.Id == farmId && (f.UserId == userId || f.Members.Any(m => m.UserId == userId)), ct);
 
     public Task<List<int>> GetZoneIdsAsync(int farmId, CancellationToken ct = default) =>
         Context.Zones.Where(z => z.FarmId == farmId).Select(z => z.Id).ToListAsync(ct);

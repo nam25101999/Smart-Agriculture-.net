@@ -7,8 +7,10 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../../api/client';
 import type { Paged, PlantingSeason } from '../../api/types';
+import { useAuth } from '../../auth/AuthContext';
 import { EmptyState, PageHeader, Pager, QueryView } from '../../components/ui';
-import { fmtDate, fmtNumber, seasonStatusColor, seasonStatusLabel, seasonStatusOptions } from '../../lib/format';
+import { useI18n } from '../../i18n/I18nContext';
+import { fmtDate, fmtNumber, getLabels, seasonStatusColor } from '../../lib/format';
 import { toOptions, useCrops, useFarms, useZones } from '../../lib/queries';
 import { SeasonForm } from './SeasonForms';
 
@@ -20,12 +22,16 @@ export function seasonProgress(s: PlantingSeason) {
 }
 
 export default function SeasonsPage() {
+  const { canManage } = useAuth();
+  const { lang, t } = useI18n();
+  const L = getLabels(lang);
   const navigate = useNavigate();
   const [opened, { open, close }] = useDisclosure();
   const [farmId, setFarmId] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const [page, setPage] = useState(1);
   const farms = useFarms();
+  const canCreateSeason = canManage || (farms.data?.items ?? []).some((f) => f.myRole === 'Owner');
   const zones = useZones();
   const crops = useCrops();
   const q = useQuery({
@@ -37,36 +43,36 @@ export default function SeasonsPage() {
 
   return (
     <>
-      <PageHeader title="Vụ mùa" description="Theo dõi vòng đời vụ mùa, nhật ký canh tác và thu hoạch"
-        actions={<Button leftSection={<IconPlus size={16} />} onClick={open}>Tạo vụ mùa</Button>} />
+      <PageHeader title={t('seasons.title')} description={t('seasons.desc')}
+        actions={canCreateSeason && <Button leftSection={<IconPlus size={16} />} onClick={open}>{t('seasons.create')}</Button>} />
       <Group mb="md" gap="sm">
-        <Select placeholder="Tất cả nông trại" clearable value={farmId} onChange={(v) => { setFarmId(v); setPage(1); }}
+        <Select placeholder={t('common.allFarms')} clearable value={farmId} onChange={(v) => { setFarmId(v); setPage(1); }}
           data={toOptions(farms.data?.items, (f) => f.name, (f) => f.id)} w={220} />
-        <Select placeholder="Mọi trạng thái" clearable value={status} onChange={(v) => { setStatus(v); setPage(1); }} data={seasonStatusOptions} w={200} />
+        <Select placeholder={t('seasons.allStatuses')} clearable value={status} onChange={(v) => { setStatus(v); setPage(1); }} data={L.seasonStatusOptions} w={200} />
       </Group>
       <Card p={0}>
         <QueryView query={q}>
           {(data) => data.items.length === 0 ? (
-            <EmptyState title="Chưa có vụ mùa" description="Tạo vụ mùa để hệ thống so sánh số đo cảm biến với ngưỡng tối ưu của cây và theo dõi lợi nhuận."
-              action={<Button onClick={open} leftSection={<IconPlus size={16} />}>Tạo vụ mùa</Button>} />
+            <EmptyState title={t('seasons.empty')} description={t('seasons.emptyDesc')}
+              action={canCreateSeason && <Button onClick={open} leftSection={<IconPlus size={16} />}>{t('seasons.create')}</Button>} />
           ) : (
             <>
               <Table.ScrollContainer minWidth={760}>
                 <Table>
-                  <Table.Thead><Table.Tr><Table.Th pl="lg">Mã vụ</Table.Th><Table.Th>Cây trồng / khu vực</Table.Th><Table.Th>Trạng thái</Table.Th><Table.Th w={200}>Tiến độ</Table.Th><Table.Th ta="right" pr="lg">Sản lượng (kg)</Table.Th></Table.Tr></Table.Thead>
+                  <Table.Thead><Table.Tr><Table.Th pl="lg">{t('seasons.colCode')}</Table.Th><Table.Th>{t('seasons.colCropZone')}</Table.Th><Table.Th>{t('seasons.colStatus')}</Table.Th><Table.Th w={200}>{t('seasons.colProgress')}</Table.Th><Table.Th ta="right" pr="lg">{t('seasons.colYield')}</Table.Th></Table.Tr></Table.Thead>
                   <Table.Tbody>
                     {data.items.map((s) => (
                       <Table.Tr key={s.id} style={{ cursor: 'pointer' }} onClick={() => navigate(`/seasons/${s.id}`)}>
                         <Table.Td pl="lg"><Text component={Link} to={`/seasons/${s.id}`} fw={600} c="leaf" onClick={(e) => e.stopPropagation()}>{s.seasonCode}</Text></Table.Td>
                         <Table.Td><Text fw={500}>{cropName(s.cropId)}</Text><Text fz="xs" c="dimmed">{zoneName(s.zoneId)}</Text></Table.Td>
-                        <Table.Td><Badge color={seasonStatusColor[s.status]}>{seasonStatusLabel[s.status]}</Badge></Table.Td>
+                        <Table.Td><Badge color={seasonStatusColor[s.status]}>{L.seasonStatusLabel[s.status]}</Badge></Table.Td>
                         <Table.Td>
                           <Progress value={seasonProgress(s)} size="sm" radius="xl" />
                           <Text fz="xs" c="dimmed" mt={4}>{fmtDate(s.startDate)} → {fmtDate(s.actualHarvestDate ?? s.expectedHarvestDate)}</Text>
                         </Table.Td>
                         <Table.Td ta="right" pr="lg" className="tabular">
                           <Text fw={600}>{fmtNumber(s.actualYieldKg, 1)}</Text>
-                          <Text fz="xs" c="dimmed">/ {fmtNumber(s.estimatedYieldKg)} dự kiến</Text>
+                          <Text fz="xs" c="dimmed">/ {fmtNumber(s.estimatedYieldKg)} {t('seasons.estimatedSuffix')}</Text>
                         </Table.Td>
                       </Table.Tr>
                     ))}

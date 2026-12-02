@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { getBaseUrl, getSession, login as apiLogin, logout as apiLogout, onSessionChange, restore, type Session } from '../api/client';
+import { getBaseUrl, getSession, login as apiLogin, logout as apiLogout, register as apiRegister, onSessionChange, restore, type Session } from '../api/client';
 import type { User } from '../api/types';
 
 interface AuthState {
@@ -8,6 +8,7 @@ interface AuthState {
   server: string;
   canManage: boolean;
   login: (server: string, email: string, password: string) => Promise<User>;
+  register: (server: string, fullName: string, email: string, password: string, phoneNumber?: string) => Promise<User>;
   logout: () => Promise<void>;
 }
 
@@ -27,7 +28,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     <AuthContext.Provider value={{
       ready, user, server: getBaseUrl(),
       canManage: user?.role === 'Admin' || user?.role === 'Manager',
-      login: apiLogin, logout: apiLogout,
+      login: apiLogin, register: apiRegister, logout: apiLogout,
     }}>
       {children}
     </AuthContext.Provider>

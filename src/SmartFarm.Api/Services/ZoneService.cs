@@ -35,6 +35,7 @@ public class ZoneService(IUnitOfWork uow, IAccessService access, IFileService fi
     public async Task<Zone> CreateAsync(CreateZoneDto dto, CancellationToken ct = default)
     {
         var farm = await access.GetFarmAsync(dto.FarmId, ct);
+        await access.EnsureCanManageFarmAsync(farm.Id, ct);
         await EnsureAreaFitsAsync(farm, dto.AreaM2, null, ct);
 
         var zone = new Zone
@@ -55,6 +56,7 @@ public class ZoneService(IUnitOfWork uow, IAccessService access, IFileService fi
     public async Task<Zone> UpdateAsync(int id, UpdateZoneDto dto, CancellationToken ct = default)
     {
         var zone = await access.GetZoneAsync(id, ct);
+        await access.EnsureCanManageFarmAsync(zone.FarmId, ct);
         var farm = await uow.Farms.Query().FirstAsync(f => f.Id == zone.FarmId, ct);
         await EnsureAreaFitsAsync(farm, dto.AreaM2, zone.Id, ct);
 
@@ -70,6 +72,7 @@ public class ZoneService(IUnitOfWork uow, IAccessService access, IFileService fi
     public async Task DeleteAsync(int id, CancellationToken ct = default)
     {
         var zone = await access.GetZoneAsync(id, ct);
+        await access.EnsureCanManageFarmAsync(zone.FarmId, ct);
         if (await uow.PlantingSeasons.AnyAsync(s => s.ZoneId == id, ct))
             throw new ConflictException("Khu vực còn dữ liệu vụ mùa. Hãy xóa vụ mùa hoặc chuyển khu vực sang không hoạt động.");
 

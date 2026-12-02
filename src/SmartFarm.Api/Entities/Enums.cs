@@ -116,6 +116,14 @@ public static class Roles
     public static readonly string[] All = [Admin, Manager, Farmer];
 }
 
+/// <summary>Vai trò của thành viên khi được chia sẻ quyền quản lý chung một nông trại</summary>
+public enum FarmRole
+{
+    Viewer = 1, // Chỉ xem vận hành (không điều khiển thiết bị, không xem/sửa thu nhập & chi phí)
+    Worker = 2, // Nhân công / kỹ thuật: điều khiển thiết bị, ghi sản lượng & công việc; không nhập/sửa giá & chi phí
+    Owner = 3   // Đồng chủ trại: toàn quyền quản lý nông trại, thành viên và số liệu thu nhập/chi phí
+}
+
 /// <summary>Đối tượng mà file (ảnh / tài liệu) được gắn vào</summary>
 public enum FileOwnerType
 {

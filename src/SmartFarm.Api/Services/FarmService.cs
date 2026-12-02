@@ -29,10 +29,34 @@ public class FarmService(IUnitOfWork uow, IAccessService access, ICurrentUser cu
         if (!string.IsNullOrWhiteSpace(q.Search))
             query = query.Where(f => f.Name.Contains(q.Search) || f.Location.Contains(q.Search));
         if (q.UserId.HasValue) query = query.Where(f => f.UserId == q.UserId);
-        return await query.OrderBy(f => f.Id).ToPagedAsync(q, ct);
+        var page = await query.OrderBy(f => f.Id).ToPagedAsync(q, ct);
+
+        if (page.Items.Count > 0)
+        {
+            if (currentUser.CanAccessAllFarms)
+            {
+                foreach (var f in page.Items) f.MyRole = FarmRole.Owner;
+            }
+            else
+            {
+                var uid = currentUser.UserId ?? -1;
+                var farmIds = page.Items.Select(f => f.Id).ToList();
+                var roles = await uow.FarmMembers.QueryNoTracking()
+                    .Where(m => farmIds.Contains(m.FarmId) && m.UserId == uid)
+                    .ToDictionaryAsync(m => m.FarmId, m => m.Role, ct);
+                foreach (var f in page.Items)
+                    f.MyRole = f.UserId == uid ? FarmRole.Owner : roles.GetValueOrDefault(f.Id, FarmRole.Viewer);
+            }
+        }
+        return page;
     }
 
-    public Task<Farm> GetByIdAsync(int id, CancellationToken ct = default) => access.GetFarmAsync(id, ct);
+    public async Task<Farm> GetByIdAsync(int id, CancellationToken ct = default)
+    {
+        var farm = await access.GetFarmAsync(id, ct);
+        farm.MyRole = await access.GetFarmRoleAsync(id, ct);
+        return farm;
+    }
 
     public async Task<Farm> CreateAsync(CreateFarmDto dto, CancellationToken ct = default)
     {
@@ -48,21 +72,32 @@ public class FarmService(IUnitOfWork uow, IAccessService access, ICurrentUser cu
         };
         uow.Farms.Add(farm);
         await uow.SaveChangesAsync(ct);
+        farm.MyRole = FarmRole.Owner;
         return farm;
     }
 
     public async Task<Farm> UpdateAsync(int id, UpdateFarmDto dto, CancellationToken ct = default)
     {
         var farm = await access.GetFarmAsync(id, ct);
+        await access.EnsureCanManageFarmAsync(id, ct);
         farm.Name = dto.Name.Trim();
         farm.Location = dto.Location.Trim();
         farm.AreaM2 = dto.AreaM2;
         farm.Latitude = dto.Latitude;
         farm.Longitude = dto.Longitude;
         if (currentUser.CanAccessAllFarms && dto.UserId != farm.UserId)
+        {
             farm.UserId = await ResolveOwnerAsync(dto.UserId, ct);
+            if (farm.UserId.HasValue)
+            {
+                var dup = await uow.FarmMembers.Query()
+                    .FirstOrDefaultAsync(m => m.FarmId == id && m.UserId == farm.UserId.Value, ct);
+                if (dup != null) uow.FarmMembers.Remove(dup);
+            }
+        }
         farm.UpdatedAt = DateTime.UtcNow;
         await uow.SaveChangesAsync(ct);
+        farm.MyRole = await access.GetFarmRoleAsync(id, ct);
         return farm;
     }
 
@@ -77,6 +112,8 @@ public class FarmService(IUnitOfWork uow, IAccessService access, ICurrentUser cu
     public async Task DeleteAsync(int id, CancellationToken ct = default)
     {
         var farm = await access.GetFarmAsync(id, ct);
+        if (!currentUser.CanAccessAllFarms && farm.UserId != currentUser.UserId)
+            throw new ForbiddenException("Chỉ chủ sở hữu gốc hoặc Admin/Manager mới được xóa nông trại");
 
         if (await uow.PlantingSeasons.AnyAsync(s => s.Zone!.FarmId == id, ct))
             throw new ConflictException("Nông trại còn dữ liệu vụ mùa. Hãy xóa các vụ mùa trước khi xóa nông trại.");
@@ -98,6 +135,7 @@ public class FarmService(IUnitOfWork uow, IAccessService access, ICurrentUser cu
         var farm = await access.GetFarmAsync(id, ct);
         var zones = await uow.Zones.QueryNoTracking().Where(z => z.FarmId == id).OrderBy(z => z.Id).ToListAsync(ct);
 
+        var canViewFinance = await access.CanViewFinanceAsync(id, ct);
         var harvest = await uow.HarvestRecords.Query().Where(h => h.PlantingSeason!.Zone!.FarmId == id)
             .GroupBy(_ => 1)
             .Select(g => new { Kg = g.Sum(h => h.QuantityKg), Revenue = g.Sum(h => h.QuantityKg * (h.UnitPrice ?? 0)) })
@@ -115,7 +153,8 @@ public class FarmService(IUnitOfWork uow, IAccessService access, ICurrentUser cu
                 (s.Status == SeasonStatus.Growing || s.Status == SeasonStatus.Harvesting), ct),
             UnresolvedAlertCount = await uow.Alerts.CountAsync(a => a.Zone!.FarmId == id && !a.IsResolved, ct),
             TotalHarvestKg = harvest?.Kg ?? 0,
-            TotalRevenue = harvest?.Revenue ?? 0,
+            TotalRevenue = canViewFinance ? (harvest?.Revenue ?? 0) : 0,
+            CanViewFinance = canViewFinance,
             Zones = await zoneService.BuildConditionsAsync(zones, ct)
         };
     }

@@ -16,6 +16,7 @@ public class DashboardOverviewDto
     public decimal HarvestKgThisMonth { get; set; }
     public decimal RevenueThisMonth { get; set; }
     public decimal CostThisMonth { get; set; }
+    public bool CanViewFinance { get; set; } = true;
     public int IrrigationRunsToday { get; set; }
     public decimal WaterUsedLitersToday { get; set; }
     public List<Alert> RecentAlerts { get; set; } = [];

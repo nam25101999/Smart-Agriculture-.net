@@ -9,32 +9,44 @@ import {
   IconMail, IconMoon, IconPhoto, IconPlant2, IconQrcode, IconRobot, IconSeeding, IconShieldLock, IconSun,
   IconTemperature, IconToggleRight, IconUsers, IconWifi,
 } from '@tabler/icons-react';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
 import { Logo } from '../../components/AppLayout';
+import { LanguageSwitch } from '../../components/LanguageSwitch';
+import { useI18n } from '../../i18n/I18nContext';
 import classes from './Landing.module.css';
-
-const nav = [
-  { href: '#tinh-nang', label: 'Tính năng' },
-  { href: '#cach-hoat-dong', label: 'Cách hoạt động' },
-  { href: '#truy-xuat', label: 'Truy xuất QR' },
-  { href: '#di-dong', label: 'Ứng dụng di động' },
-  { href: '#hoi-dap', label: 'Hỏi đáp' },
-];
 
 export default function LandingPage() {
   const { user } = useAuth();
+  const { lang, t } = useI18n();
   const [opened, { toggle, close }] = useDisclosure();
   const [scroll] = useWindowScroll();
   const { setColorScheme } = useMantineColorScheme();
   const scheme = useComputedColorScheme('light');
 
-  useEffect(() => { document.title = 'Smart Farm – Nền tảng nông nghiệp thông minh'; }, []);
+  const nav = [
+    { href: '#tinh-nang', label: t('landing.navFeatures') },
+    { href: '#cach-hoat-dong', label: t('landing.navHow') },
+    { href: '#truy-xuat', label: t('landing.navTrace') },
+    { href: '#di-dong', label: t('landing.navMobile') },
+    { href: '#hoi-dap', label: t('landing.navFaq') },
+  ];
+
+  const faqs = [
+    { q: t('landing.faq1Q'), a: t('landing.faq1A') },
+    { q: t('landing.faq2Q'), a: t('landing.faq2A') },
+    { q: t('landing.faq3Q'), a: t('landing.faq3A') },
+    { q: t('landing.faq4Q'), a: t('landing.faq4A') },
+    { q: t('landing.faq5Q'), a: t('landing.faq5A') },
+    { q: t('landing.faq6Q'), a: t('landing.faq6A') },
+  ];
+
+  useEffect(() => { document.title = t('landing.docTitle'); }, [t]);
 
   const primaryCta = user
-    ? <Button component={Link} to="/" rightSection={<IconArrowRight size={16} />}>Vào ứng dụng</Button>
-    : <Button component={Link} to="/register">Dùng miễn phí</Button>;
+    ? <Button component={Link} to="/" rightSection={<IconArrowRight size={16} />}>{t('landing.enterApp')}</Button>
+    : <Button component={Link} to="/register">{t('landing.tryFree')}</Button>;
 
   return (
     <Box className={classes.page}>
@@ -47,13 +59,14 @@ export default function LandingPage() {
               {nav.map((n) => <Anchor key={n.href} href={n.href} c="dimmed" fz="sm" fw={500} className={classes.navLink}>{n.label}</Anchor>)}
             </Group>
             <Group gap="xs" wrap="nowrap">
-              <ActionIcon variant="default" size="lg" radius="md" aria-label="Đổi giao diện sáng/tối"
+              <LanguageSwitch />
+              <ActionIcon variant="default" size="lg" radius="md" aria-label={t('nav.toggleTheme')}
                 onClick={() => setColorScheme(scheme === 'dark' ? 'light' : 'dark')}>
                 {scheme === 'dark' ? <IconSun size={18} /> : <IconMoon size={18} />}
               </ActionIcon>
-              {!user && <Button component={Link} to="/login" variant="default" visibleFrom="xs">Đăng nhập</Button>}
+              {!user && <Button component={Link} to="/login" variant="default" visibleFrom="xs">{t('auth.loginBtn')}</Button>}
               <Box visibleFrom="xs">{primaryCta}</Box>
-              <Burger opened={opened} onClick={toggle} hiddenFrom="md" size="sm" aria-label="Mở menu" />
+              <Burger opened={opened} onClick={toggle} hiddenFrom="md" size="sm" aria-label={t('nav.openMenu')} />
             </Group>
           </Group>
         </Container>
@@ -61,36 +74,52 @@ export default function LandingPage() {
       <Drawer opened={opened} onClose={close} position="right" size="80%" title={<Logo compact />} hiddenFrom="md">
         <Stack>
           {nav.map((n) => <Anchor key={n.href} href={n.href} onClick={close} c="inherit" fw={500} fz="lg">{n.label}</Anchor>)}
-          {!user && <Button component={Link} to="/login" variant="default" fullWidth>Đăng nhập</Button>}
+          <Group justify="space-between" pt="xs">
+            <Text fz="sm" c="dimmed">{t('nav.switchLang')}</Text>
+            <LanguageSwitch />
+          </Group>
+          {!user && <Button component={Link} to="/login" variant="default" fullWidth>{t('auth.loginBtn')}</Button>}
           <Box>{primaryCta}</Box>
         </Stack>
       </Drawer>
 
       {/* ---------- Hero ---------- */}
       <Box className={classes.hero}>
+        <Box className={classes.heroGrid} aria-hidden />
+        <Box className={`${classes.auroraOrb} ${classes.orb1}`} aria-hidden />
+        <Box className={`${classes.auroraOrb} ${classes.orb2}`} aria-hidden />
+        <Box className={`${classes.auroraOrb} ${classes.orb3}`} aria-hidden />
+        <Box className={classes.particles} aria-hidden>
+          {PARTICLES.map((p, i) => (
+            <span
+              key={i}
+              className={classes.particle}
+              style={{ left: p.left, '--dur': p.dur, '--delay': p.delay, '--drift': p.drift } as CSSProperties}
+            />
+          ))}
+        </Box>
         <Container size="lg" py={{ base: 48, md: 88 }}>
           <SimpleGrid cols={{ base: 1, md: 2 }} spacing={{ base: 40, md: 56 }} style={{ alignItems: 'center' }}>
             <Stack gap="lg">
-              <Badge size="lg" variant="light" leftSection={<IconPlant2 size={14} />} w="fit-content">
-                IoT · Tưới thông minh · Vụ mùa · Truy xuất QR
+              <Badge size="lg" variant="light" leftSection={<IconPlant2 size={14} />} w="fit-content" className={classes.heroBadge}>
+                {t('landing.badge')}
               </Badge>
               <Title className={classes.heroTitle}>
-                Một nền tảng cho <span className={classes.highlight}>cả nông trại</span> của bạn
+                {t('landing.heroPrefix')} <span className={classes.highlight}>{t('landing.heroHighlight')}</span>{t('landing.heroSuffix') ? ` ${t('landing.heroSuffix')}` : ''}
               </Title>
               <Text fz={{ base: 'md', sm: 'lg' }} c="dimmed" maw={540}>
-                Cảm biến, máy bơm, lịch tưới, nhật ký vụ mùa, thu hoạch và tem QR chung một dữ liệu.
-                Smart Farm theo dõi 24/7, tự tưới khi đất khô, tự hoãn khi trời sắp mưa và báo ngay khi có bất thường.
+                {t('landing.heroDesc')}
               </Text>
               <Group gap="sm">
                 {user
-                  ? <Button size="lg" component={Link} to="/" rightSection={<IconArrowRight size={18} />}>Vào ứng dụng</Button>
-                  : <Button size="lg" component={Link} to="/register" rightSection={<IconArrowRight size={18} />}>Bắt đầu miễn phí</Button>}
-                <Button size="lg" variant="default" component="a" href="#cach-hoat-dong">Xem cách hoạt động</Button>
+                  ? <Button size="lg" component={Link} to="/" rightSection={<IconArrowRight size={18} />} className={classes.glowBtn}>{t('landing.enterApp')}</Button>
+                  : <Button size="lg" component={Link} to="/register" rightSection={<IconArrowRight size={18} />} className={classes.glowBtn}>{t('landing.startFree')}</Button>}
+                <Button size="lg" variant="default" component="a" href="#cach-hoat-dong">{t('landing.seeHow')}</Button>
               </Group>
               <Group gap="lg" c="dimmed" fz="sm">
-                <Check>Không giới hạn nông trại</Check>
-                <Check>Web + iOS + Android</Check>
-                <Check>Giao diện tiếng Việt</Check>
+                <Check>{t('landing.check1')}</Check>
+                <Check>{t('landing.check2')}</Check>
+                <Check>{t('landing.check3')}</Check>
               </Group>
             </Stack>
             <LiveDemo />
@@ -100,52 +129,43 @@ export default function LandingPage() {
 
       {/* ---------- Dải con số ---------- */}
       <Container size="lg" mt={{ base: -8, md: -24 }} pos="relative">
-        <Paper withBorder shadow="sm" p={{ base: 'md', sm: 'xl' }}>
+        <Paper withBorder shadow="sm" p={{ base: 'md', sm: 'xl' }} className={classes.statsCard}>
           <SimpleGrid cols={{ base: 2, sm: 4 }} spacing="lg">
-            <Stat value="24/7" label="giám sát cảm biến & thiết bị" />
-            <Stat value="6" label="chỉ số: nhiệt, ẩm, ẩm đất, pH, ánh sáng, CO₂" />
-            <Stat value="7 ngày" label="dự báo thời tiết tại vườn" />
-            <Stat value="< 1 giây" label="cảnh báo đẩy về điện thoại" />
+            <Stat value="24/7" label={t('landing.stat1')} />
+            <Stat value="6" label={t('landing.stat2')} />
+            <Stat value={t('landing.stat3Value')} label={t('landing.stat3')} />
+            <Stat value={t('landing.stat4Value')} label={t('landing.stat4')} />
           </SimpleGrid>
         </Paper>
       </Container>
 
       {/* ---------- Tính năng ---------- */}
-      <Section id="tinh-nang" eyebrow="Tính năng" title="Mọi công cụ của nông trại, chung một chỗ"
-        description="Không còn sổ tay, nhóm chat và file Excel rời rạc. Khu vực, vụ mùa, nhật ký, cảm biến và tem QR đều gắn vào cùng một lô.">
+      <Section id="tinh-nang" eyebrow={t('landing.navFeatures')} title={t('landing.featuresTitle')}
+        description={t('landing.featuresDesc')}>
         <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing="lg">
-          <Feature icon={<IconWifi />} color="blue" title="Giám sát IoT thời gian thực"
-            text="Nhiệt độ, độ ẩm không khí, độ ẩm đất, pH, ánh sáng, CO₂ cập nhật liên tục, so với ngưỡng tối ưu của từng loại cây." />
-          <Feature icon={<IconToggleRight />} color="yellow" title="Điều khiển thiết bị từ xa"
-            text="Bật/tắt bơm, van nhỏ giọt, quạt, rèm, đèn, máy phun sương ngay trên điện thoại, có hẹn giờ tự tắt." />
-          <Feature icon={<IconCloudRain />} color="cyan" title="Tưới theo thời tiết"
-            text="Lịch tưới theo ngày trong tuần, tự bỏ qua khi đất còn ẩm và tự hoãn khi dự báo có mưa. Tiết kiệm nước, không úng rễ." />
-          <Feature icon={<IconRobot />} color="grape" title="Luật tự động"
-            text="“Nếu độ ẩm đất < 40% thì bật bơm 15 phút”. Tự đặt điều kiện, có thời gian chờ giữa hai lần kích hoạt." />
-          <Feature icon={<IconSeeding />} title="Vụ mùa & nhật ký canh tác"
-            text="Ghi bón phân, phun thuốc, tỉa cành, làm cỏ kèm vật tư và chi phí. Theo dõi tiến độ đến ngày thu hoạch." />
-          <Feature icon={<IconQrcode />} color="teal" title="Thu hoạch & truy xuất QR"
-            text="Mỗi lần thu hoạch có mã QR riêng. Người mua quét là thấy vụ trồng, khu vực, nhật ký và ngày thu hoạch." />
-          <Feature icon={<IconChartBar />} color="indigo" title="Báo cáo lợi nhuận"
-            text="Sản lượng, doanh thu, chi phí, lợi nhuận theo tháng, cây trồng, vụ mùa. Xuất Excel và PDF một chạm." />
-          <Feature icon={<IconBell />} color="red" title="Cảnh báo đa kênh"
-            text="Vượt ngưỡng, thiết bị mất kết nối… báo ngay trên web, app, email và Telegram, lọc theo mức độ nghiêm trọng." />
-          <Feature icon={<IconShieldLock />} color="orange" title="Phân quyền & nhật ký thao tác"
-            text="Quản trị viên, quản lý, nông dân. Mọi thay đổi dữ liệu đều được ghi lại: ai, lúc nào, sửa gì." />
+          <Feature delay={0} icon={<IconWifi />} color="blue" title={t('landing.f1Title')} text={t('landing.f1Desc')} />
+          <Feature delay={60} icon={<IconToggleRight />} color="yellow" title={t('landing.f2Title')} text={t('landing.f2Desc')} />
+          <Feature delay={120} icon={<IconCloudRain />} color="cyan" title={t('landing.f3Title')} text={t('landing.f3Desc')} />
+          <Feature delay={180} icon={<IconRobot />} color="grape" title={t('landing.f4Title')} text={t('landing.f4Desc')} />
+          <Feature delay={240} icon={<IconSeeding />} title={t('landing.f5Title')} text={t('landing.f5Desc')} />
+          <Feature delay={300} icon={<IconQrcode />} color="teal" title={t('landing.f6Title')} text={t('landing.f6Desc')} />
+          <Feature delay={360} icon={<IconChartBar />} color="indigo" title={t('landing.f7Title')} text={t('landing.f7Desc')} />
+          <Feature delay={420} icon={<IconBell />} color="red" title={t('landing.f8Title')} text={t('landing.f8Desc')} />
+          <Feature delay={480} icon={<IconShieldLock />} color="orange" title={t('landing.f9Title')} text={t('landing.f9Desc')} />
         </SimpleGrid>
       </Section>
 
       {/* ---------- Cách hoạt động ---------- */}
       <Box className={classes.band}>
-        <Section id="cach-hoat-dong" eyebrow="Cách hoạt động" title="Từ một chỉ số cảm biến đến một hành động"
-          description="Dữ liệu từ vườn đi qua cùng một hệ thống. Hệ thống đối chiếu với ngưỡng của cây trồng, thời tiết và lịch tưới rồi ra quyết định.">
+        <Section id="cach-hoat-dong" eyebrow={t('landing.navHow')} title={t('landing.howTitle')}
+          description={t('landing.howDesc')}>
           <SimpleGrid cols={{ base: 1, md: 3 }} spacing="lg">
-            <Step n="01" title="Đo" icon={<IconCpu />}
-              items={['Trạm cảm biến ESP32 gửi số đo mỗi phút', 'Dự báo thời tiết theo toạ độ nông trại', 'Nhật ký công việc từ app']} />
-            <Step n="02" title="Đối chiếu" icon={<IconChartBar />}
-              items={['So với ngưỡng tối ưu của cây đang trồng', 'Kiểm tra lượng mưa 24 giờ tới', 'Áp dụng luật tự động bạn đã đặt']} />
-            <Step n="03" title="Hành động" icon={<IconDroplet />}
-              items={['Bật bơm / quạt, tự tắt khi hết giờ', 'Gửi cảnh báo qua app, email, Telegram', 'Ghi nhật ký tưới và lượng nước']} />
+            <Step delay={0} n="01" title={t('landing.step1Title')} icon={<IconCpu />}
+              items={[t('landing.step1a'), t('landing.step1b'), t('landing.step1c')]} />
+            <Step delay={110} n="02" title={t('landing.step2Title')} icon={<IconChartBar />}
+              items={[t('landing.step2a'), t('landing.step2b'), t('landing.step2c')]} />
+            <Step delay={220} n="03" title={t('landing.step3Title')} icon={<IconDroplet />}
+              items={[t('landing.step3a'), t('landing.step3b'), t('landing.step3c')]} />
           </SimpleGrid>
         </Section>
       </Box>
@@ -154,16 +174,15 @@ export default function LandingPage() {
       <Section>
         <SimpleGrid cols={{ base: 1, md: 2 }} spacing={{ base: 32, md: 64 }} style={{ alignItems: 'center' }}>
           <Stack gap="md">
-            <Eyebrow>Tưới thông minh</Eyebrow>
-            <Title order={2} className={classes.sectionTitle}>Trời sắp mưa? Hệ thống tự hoãn tưới</Title>
+            <Eyebrow>{t('landing.smartWaterEyebrow')}</Eyebrow>
+            <Title order={2} className={classes.sectionTitle}>{t('landing.smartWaterTitle')}</Title>
             <Text c="dimmed" fz="lg">
-              Mỗi lịch tưới có hai ngưỡng an toàn: bỏ qua khi độ ẩm đất còn cao, hoãn khi dự báo mưa vượt mức bạn đặt.
-              Không cần ra vườn, không lãng phí nước.
+              {t('landing.smartWaterDesc')}
             </Text>
             <List spacing="sm" icon={<ThemeIcon size={22} radius="xl" variant="light"><IconCheck size={14} /></ThemeIcon>}>
-              <List.Item>Lịch theo ngày trong tuần, giờ bắt đầu, thời lượng, lượng nước</List.Item>
-              <List.Item>Nút “Tưới ngay” cho những lúc cần gấp</List.Item>
-              <List.Item>Lịch sử tưới ghi rõ nguồn: thủ công, theo lịch hay tự động</List.Item>
+              <List.Item>{t('landing.smartWater1')}</List.Item>
+              <List.Item>{t('landing.smartWater2')}</List.Item>
+              <List.Item>{t('landing.smartWater3')}</List.Item>
             </List>
           </Stack>
           <WeatherMock />
@@ -176,16 +195,15 @@ export default function LandingPage() {
           <SimpleGrid cols={{ base: 1, md: 2 }} spacing={{ base: 32, md: 64 }} style={{ alignItems: 'center' }}>
             <TraceMock />
             <Stack gap="md">
-              <Eyebrow>Truy xuất nguồn gốc</Eyebrow>
-              <Title order={2} className={classes.sectionTitle}>Tem QR cho từng lô thu hoạch</Title>
+              <Eyebrow>{t('landing.traceEyebrow')}</Eyebrow>
+              <Title order={2} className={classes.sectionTitle}>{t('landing.traceTitle')}</Title>
               <Text c="dimmed" fz="lg">
-                Ghi nhận thu hoạch là có ngay mã QR để in lên bao bì. Người mua quét bằng camera điện thoại,
-                không cần cài app, thấy toàn bộ hành trình từ gieo trồng đến thu hoạch.
+                {t('landing.traceDesc')}
               </Text>
               <List spacing="sm" icon={<ThemeIcon size={22} radius="xl" variant="light"><IconCheck size={14} /></ThemeIcon>}>
-                <List.Item>Trang truy xuất công khai, hiển thị đẹp trên điện thoại</List.Item>
-                <List.Item>Nhật ký bón phân, phun thuốc minh bạch theo vụ</List.Item>
-                <List.Item>Tải ảnh QR chất lượng cao để in tem</List.Item>
+                <List.Item>{t('landing.trace1')}</List.Item>
+                <List.Item>{t('landing.trace2')}</List.Item>
+                <List.Item>{t('landing.trace3')}</List.Item>
               </List>
             </Stack>
           </SimpleGrid>
@@ -196,21 +214,21 @@ export default function LandingPage() {
       <Section id="di-dong">
         <SimpleGrid cols={{ base: 1, md: 2 }} spacing={{ base: 32, md: 64 }} style={{ alignItems: 'center' }}>
           <Stack gap="md">
-            <Eyebrow>Ứng dụng di động</Eyebrow>
-            <Title order={2} className={classes.sectionTitle}>Nông trại nằm gọn trong túi áo</Title>
+            <Eyebrow>{t('landing.mobileEyebrow')}</Eyebrow>
+            <Title order={2} className={classes.sectionTitle}>{t('landing.mobileTitle')}</Title>
             <Text c="dimmed" fz="lg">
-              App cho iOS và Android: xem chỉ số từng khu vực, bật/tắt bơm, nhận cảnh báo tức thời ngay cả khi đang ở ngoài đồng.
+              {t('landing.mobileDesc')}
             </Text>
             <SimpleGrid cols={2} spacing="sm">
-              <MiniFeature icon={<IconTemperature size={18} />} text="Chỉ số realtime" />
-              <MiniFeature icon={<IconToggleRight size={18} />} text="Điều khiển thiết bị" />
-              <MiniFeature icon={<IconAlertTriangle size={18} />} text="Cảnh báo tức thời" />
-              <MiniFeature icon={<IconPhoto size={18} />} text="Ảnh hiện trường" />
+              <MiniFeature icon={<IconTemperature size={18} />} text={t('landing.mob1')} />
+              <MiniFeature icon={<IconToggleRight size={18} />} text={t('landing.mob2')} />
+              <MiniFeature icon={<IconAlertTriangle size={18} />} text={t('landing.mob3')} />
+              <MiniFeature icon={<IconPhoto size={18} />} text={t('landing.mob4')} />
             </SimpleGrid>
             <Group gap="sm" mt="xs">
               <Badge size="xl" variant="default" leftSection={<IconBrandApple size={16} />}>iOS</Badge>
               <Badge size="xl" variant="default" leftSection={<IconBrandAndroid size={16} />}>Android</Badge>
-              <Badge size="xl" variant="default" leftSection={<IconDeviceMobile size={16} />}>Web trên điện thoại</Badge>
+              <Badge size="xl" variant="default" leftSection={<IconDeviceMobile size={16} />}>{t('landing.mobWeb')}</Badge>
             </Group>
           </Stack>
           <PhoneMock />
@@ -219,12 +237,27 @@ export default function LandingPage() {
 
       {/* ---------- Nhà phát triển ---------- */}
       <Box className={classes.dark}>
-        <Section eyebrow="Cho đội kỹ thuật" title="API mở, kết nối mọi thiết bị" dark
-          description="REST API có tài liệu Swagger, đẩy sự kiện thời gian thực qua SignalR, firmware ESP32 mẫu đi kèm. Mỗi thiết bị có khoá API riêng.">
+        <Section eyebrow={t('landing.devEyebrow')} title={t('landing.devTitle')} dark
+          description={t('landing.devDesc')}>
           <SimpleGrid cols={{ base: 1, md: 2 }} spacing="lg">
             <Paper p="lg" className={classes.code}>
-              <Text fz="xs" c="gray.5" mb="xs">ESP32 gửi số đo · khoá thiết bị riêng</Text>
-              <pre>{`POST /api/device-gateway/telemetry
+              <Group justify="space-between" mb="xs">
+                <Group gap={6}>
+                  <Box w={9} h={9} bg="#ef4444" style={{ borderRadius: '50%' }} />
+                  <Box w={9} h={9} bg="#eab308" style={{ borderRadius: '50%' }} />
+                  <Box w={9} h={9} bg="#22c55e" style={{ borderRadius: '50%' }} />
+                  <Text fz="xs" c="gray.5" ml={4}>{t('landing.devCodeCaption')}</Text>
+                </Group>
+                <Badge size="xs" color="teal" variant="dot">TLS 1.3</Badge>
+              </Group>
+              <pre>{lang === 'en' ? `POST /api/device-gateway/telemetry
+X-Device-Code: ESP32-GREENHOUSE-01
+X-Device-Key: ••••••••
+
+{ "temperature": 31.4, "humidity": 72,
+  "soilMoisture": 38, "soilPh": 6.4 }
+
+→ 200 · rule "Dry soil" triggered: Pump 1 ON · 15m` : `POST /api/device-gateway/telemetry
 X-Device-Code: ESP32-NHA-MANG-01
 X-Device-Key: ••••••••
 
@@ -234,20 +267,20 @@ X-Device-Key: ••••••••
 → 200 · luật “Đất khô” kích hoạt: bật Bơm 1 · 15 phút`}</pre>
             </Paper>
             <Stack gap="md">
-              <DevItem icon={<IconCode size={20} />} title="REST API + Swagger" text="Toàn bộ chức năng của app đều có API, xác thực JWT, phân trang thống nhất." />
-              <DevItem icon={<IconWifi size={20} />} title="Realtime qua SignalR" text="Số đo, cảnh báo, trạng thái thiết bị đẩy về trình duyệt và app tức thì." />
-              <DevItem icon={<IconCpu size={20} />} title="Firmware ESP32 mẫu" text="Đọc cảm biến, gửi số đo, nhận lệnh bật/tắt relay. Nạp là chạy." />
-              <DevItem icon={<IconFileSpreadsheet size={20} />} title="Xuất dữ liệu" text="Báo cáo Excel/PDF, ảnh và tài liệu đính kèm theo từng lô, vụ, lần thu hoạch." />
+              <DevItem icon={<IconCode size={20} />} title={t('landing.dev1Title')} text={t('landing.dev1Desc')} />
+              <DevItem icon={<IconWifi size={20} />} title={t('landing.dev2Title')} text={t('landing.dev2Desc')} />
+              <DevItem icon={<IconCpu size={20} />} title={t('landing.dev3Title')} text={t('landing.dev3Desc')} />
+              <DevItem icon={<IconFileSpreadsheet size={20} />} title={t('landing.dev4Title')} text={t('landing.dev4Desc')} />
             </Stack>
           </SimpleGrid>
         </Section>
       </Box>
 
       {/* ---------- Hỏi đáp ---------- */}
-      <Section id="hoi-dap" eyebrow="Câu hỏi thường gặp" title="Bạn hỏi, Smart Farm trả lời">
+      <Section id="hoi-dap" eyebrow={t('landing.faqEyebrow')} title={t('landing.faqTitle')}>
         <Accordion variant="separated" radius="lg" maw={820} mx="auto" chevronPosition="right">
-          {faqs.map((f) => (
-            <Accordion.Item key={f.q} value={f.q}>
+          {faqs.map((f, i) => (
+            <Accordion.Item key={i} value={`faq-${i}`}>
               <Accordion.Control><Text fw={600}>{f.q}</Text></Accordion.Control>
               <Accordion.Panel><Text c="dimmed">{f.a}</Text></Accordion.Panel>
             </Accordion.Item>
@@ -259,17 +292,17 @@ X-Device-Key: ••••••••
       <Container size="lg" pb={{ base: 48, md: 80 }}>
         <Paper className={classes.cta} p={{ base: 32, md: 56 }}>
           <Stack align="center" gap="md" ta="center">
-            <Text fz="sm" fw={700} tt="uppercase" opacity={0.85} style={{ letterSpacing: 1.5 }}>Sẵn sàng ra đồng</Text>
-            <Title order={2} fz={{ base: 28, md: 40 }} c="white">Tạo nông trại đầu tiên trong 1 phút</Title>
+            <Text fz="sm" fw={700} tt="uppercase" opacity={0.85} style={{ letterSpacing: 1.5 }}>{t('landing.ctaEyebrow')}</Text>
+            <Title order={2} fz={{ base: 28, md: 40 }} c="white">{t('landing.ctaTitle')}</Title>
             <Text c="white" opacity={0.9} maw={560}>
-              Đăng ký tài khoản, thêm nông trại và khu vực, gắn cảm biến. Mọi thứ còn lại Smart Farm lo.
+              {t('landing.ctaDesc')}
             </Text>
             <Group gap="sm" mt="sm" justify="center">
               {user
-                ? <Button size="lg" color="white" c="leaf.8" component={Link} to="/" rightSection={<IconArrowRight size={18} />}>Vào ứng dụng</Button>
+                ? <Button size="lg" color="white" c="leaf.8" component={Link} to="/" rightSection={<IconArrowRight size={18} />}>{t('landing.enterApp')}</Button>
                 : <>
-                    <Button size="lg" color="white" c="leaf.8" component={Link} to="/register" rightSection={<IconArrowRight size={18} />}>Đăng ký miễn phí</Button>
-                    <Button size="lg" variant="outline" color="white" component={Link} to="/login">Đăng nhập</Button>
+                    <Button size="lg" color="white" c="leaf.8" component={Link} to="/register" rightSection={<IconArrowRight size={18} />}>{t('auth.registerFree')}</Button>
+                    <Button size="lg" variant="outline" color="white" component={Link} to="/login">{t('auth.loginBtn')}</Button>
                   </>}
             </Group>
           </Stack>
@@ -282,34 +315,86 @@ X-Device-Key: ••••••••
           <SimpleGrid cols={{ base: 1, sm: 2, md: 4 }} spacing="xl">
             <Stack gap="sm">
               <Logo />
-              <Text c="dimmed" fz="sm">Nền tảng quản lý nông nghiệp thông minh: IoT, tưới tự động, vụ mùa và truy xuất nguồn gốc.</Text>
+              <Text c="dimmed" fz="sm">{t('landing.footerDesc')}</Text>
             </Stack>
-            <FooterCol title="Sản phẩm" links={[['#tinh-nang', 'Tính năng'], ['#cach-hoat-dong', 'Cách hoạt động'], ['#truy-xuat', 'Truy xuất QR'], ['#di-dong', 'Ứng dụng di động']]} />
-            <FooterCol title="Tài khoản" links={user ? [['/', 'Vào ứng dụng'], ['/profile', 'Hồ sơ cá nhân']] : [['/login', 'Đăng nhập'], ['/register', 'Đăng ký'], ['/forgot-password', 'Quên mật khẩu']]} router />
+            <FooterCol title={t('landing.footerProduct')} links={[
+              ['#tinh-nang', t('landing.navFeatures')],
+              ['#cach-hoat-dong', t('landing.navHow')],
+              ['#truy-xuat', t('landing.navTrace')],
+              ['#di-dong', t('landing.navMobile')],
+            ]} />
+            <FooterCol title={t('landing.footerAccount')} links={user
+              ? [['/', t('landing.enterApp')], ['/profile', t('nav.profile')]]
+              : [['/login', t('auth.loginBtn')], ['/register', t('auth.registerBtn')], ['/forgot-password', t('auth.forgotTitle')]]} router />
             <Stack gap={8}>
-              <Text fw={700} fz="sm">Kết nối</Text>
-              <Group gap={8} c="dimmed" fz="sm"><IconMail size={16} /> Cảnh báo qua email</Group>
-              <Group gap={8} c="dimmed" fz="sm"><IconBrandTelegram size={16} /> Cảnh báo qua Telegram</Group>
-              <Group gap={8} c="dimmed" fz="sm"><IconUsers size={16} /> Không giới hạn người dùng</Group>
+              <Text fw={700} fz="sm">{t('landing.footerConnect')}</Text>
+              <Group gap={8} c="dimmed" fz="sm"><IconMail size={16} /> {t('landing.footerEmail')}</Group>
+              <Group gap={8} c="dimmed" fz="sm"><IconBrandTelegram size={16} /> {t('landing.footerTelegram')}</Group>
+              <Group gap={8} c="dimmed" fz="sm"><IconUsers size={16} /> {t('landing.footerUsers')}</Group>
             </Stack>
           </SimpleGrid>
-          <Text c="dimmed" fz="xs" mt={32}>© {new Date().getFullYear()} Smart Farm. Nông nghiệp thông minh, làm tại Việt Nam.</Text>
+          <Text c="dimmed" fz="xs" mt={32}>{t('landing.footerCopyright', { year: new Date().getFullYear() })}</Text>
         </Container>
       </Box>
     </Box>
   );
 }
 
-const faqs = [
-  { q: 'Smart Farm phù hợp với quy mô nào?', a: 'Từ vườn nhà vài trăm m² đến trang trại nhiều khu vực, nhà màng, thuỷ canh. Một tài khoản quản lý được nhiều nông trại, mỗi nông trại chia nhiều khu vực.' },
-  { q: 'Tôi cần mua thiết bị gì?', a: 'Một bo mạch ESP32 kèm cảm biến nhiệt-ẩm, độ ẩm đất và module relay để điều khiển bơm. Firmware mẫu có sẵn, chỉ cần điền Wi-Fi, mã thiết bị và khoá API được cấp trong app. Chưa có thiết bị vẫn dùng được phần vụ mùa, nhật ký, thu hoạch và báo cáo.' },
-  { q: 'Thiết bị mất mạng thì sao?', a: 'Hệ thống theo dõi nhịp kết nối của từng thiết bị. Khi một trạm im lặng quá lâu, bạn nhận cảnh báo “thiết bị mất kết nối” để kiểm tra kịp thời. Bơm đang chạy có hẹn giờ tự tắt.' },
-  { q: 'Nhiều người cùng làm trong một nông trại được không?', a: 'Được. Có 3 vai trò: quản trị viên, quản lý và nông dân. Quản trị viên tạo tài khoản, phân quyền, khoá/mở tài khoản; mọi thao tác thay đổi dữ liệu đều được ghi lại.' },
-  { q: 'Người mua quét QR có cần cài app không?', a: 'Không. Mã QR mở một trang web công khai hiển thị thông tin lô hàng: cây trồng, khu vực, vụ, ngày thu hoạch, phân loại và nhật ký canh tác.' },
-  { q: 'Dữ liệu của tôi được lưu ở đâu?', a: 'Smart Farm có thể triển khai trên máy chủ của chính bạn hoặc của hợp tác xã. Dữ liệu nằm trong cơ sở dữ liệu SQL Server do bạn quản lý, có hướng dẫn sao lưu và khôi phục.' },
+/* ================= Thành phần phụ ================= */
+
+const PARTICLES = [
+  { left: '8%', dur: '11s', delay: '0s', drift: '18px' },
+  { left: '16%', dur: '9s', delay: '1.8s', drift: '-22px' },
+  { left: '25%', dur: '13s', delay: '3.2s', drift: '28px' },
+  { left: '34%', dur: '10s', delay: '0.6s', drift: '-14px' },
+  { left: '43%', dur: '12s', delay: '4.1s', drift: '20px' },
+  { left: '54%', dur: '9.5s', delay: '2.4s', drift: '-26px' },
+  { left: '63%', dur: '14s', delay: '1.1s', drift: '30px' },
+  { left: '72%', dur: '10.5s', delay: '3.8s', drift: '-18px' },
+  { left: '81%', dur: '11.5s', delay: '0.9s', drift: '22px' },
+  { left: '91%', dur: '9.2s', delay: '2.9s', drift: '-24px' },
+  { left: '49%', dur: '12.5s', delay: '5.2s', drift: '16px' },
+  { left: '68%', dur: '11s', delay: '6s', drift: '-20px' },
 ];
 
-/* ================= Thành phần phụ ================= */
+function trackSpotlight(e: MouseEvent<HTMLElement>) {
+  const rect = e.currentTarget.getBoundingClientRect();
+  e.currentTarget.style.setProperty('--mx', `${e.clientX - rect.left}px`);
+  e.currentTarget.style.setProperty('--my', `${e.clientY - rect.top}px`);
+}
+
+function Reveal({ children, delay = 0 }: { children: ReactNode; delay?: number }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(
+    () => typeof IntersectionObserver === 'undefined' || !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,
+  );
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || visible) return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setVisible(true);
+          io.disconnect();
+        }
+      },
+      { threshold: 0.12, rootMargin: '0px 0px -24px 0px' },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [visible]);
+
+  return (
+    <Box
+      ref={ref}
+      className={classes.reveal}
+      data-visible={visible ? 'true' : 'false'}
+      style={{ '--reveal-delay': `${delay}ms`, height: '100%' } as CSSProperties}
+    >
+      {children}
+    </Box>
+  );
+}
 
 function Check({ children }: { children: ReactNode }) {
   return <Group gap={6} wrap="nowrap"><IconCheck size={16} color="var(--mantine-color-leaf-6)" />{children}</Group>;
@@ -345,28 +430,32 @@ function Stat({ value, label }: { value: string; label: string }) {
   );
 }
 
-function Feature({ icon, title, text, color = 'leaf' }: { icon: ReactNode; title: string; text: string; color?: string }) {
+function Feature({ icon, title, text, color = 'leaf', delay = 0 }: { icon: ReactNode; title: string; text: string; color?: string; delay?: number }) {
   return (
-    <Card className={classes.feature}>
-      <ThemeIcon size={46} radius="md" variant="light" color={color} mb="md">{icon}</ThemeIcon>
-      <Text fw={700} fz="lg" mb={6}>{title}</Text>
-      <Text c="dimmed" fz="sm" lh={1.6}>{text}</Text>
-    </Card>
+    <Reveal delay={delay}>
+      <Card className={classes.feature} onMouseMove={trackSpotlight}>
+        <ThemeIcon size={46} radius="md" variant="light" color={color} mb="md">{icon}</ThemeIcon>
+        <Text fw={700} fz="lg" mb={6}>{title}</Text>
+        <Text c="dimmed" fz="sm" lh={1.6}>{text}</Text>
+      </Card>
+    </Reveal>
   );
 }
 
-function Step({ n, title, icon, items }: { n: string; title: string; icon: ReactNode; items: string[] }) {
+function Step({ n, title, icon, items, delay = 0 }: { n: string; title: string; icon: ReactNode; items: string[]; delay?: number }) {
   return (
-    <Card className={classes.step}>
-      <Group justify="space-between" mb="md">
-        <ThemeIcon size={46} radius="md" variant="gradient" gradient={{ from: 'leaf.6', to: 'teal.6', deg: 135 }}>{icon}</ThemeIcon>
-        <Text fz={40} fw={800} c="leaf.2" lh={1} className={classes.stepNo}>{n}</Text>
-      </Group>
-      <Text fw={700} fz="xl" mb="sm">{title}</Text>
-      <List spacing={8} fz="sm" c="dimmed" icon={<IconCheck size={15} color="var(--mantine-color-leaf-6)" />} center>
-        {items.map((i) => <List.Item key={i}>{i}</List.Item>)}
-      </List>
-    </Card>
+    <Reveal delay={delay}>
+      <Card className={classes.step} onMouseMove={trackSpotlight}>
+        <Group justify="space-between" mb="md">
+          <ThemeIcon size={46} radius="md" variant="gradient" gradient={{ from: 'leaf.6', to: 'teal.6', deg: 135 }}>{icon}</ThemeIcon>
+          <Text fz={40} fw={800} c="leaf.2" lh={1} className={classes.stepNo}>{n}</Text>
+        </Group>
+        <Text fw={700} fz="xl" mb="sm">{title}</Text>
+        <List spacing={8} fz="sm" c="dimmed" icon={<IconCheck size={15} color="var(--mantine-color-leaf-6)" />} center>
+          {items.map((i) => <List.Item key={i}>{i}</List.Item>)}
+        </List>
+      </Card>
+    </Reveal>
   );
 }
 
@@ -404,58 +493,68 @@ function FooterCol({ title, links, router }: { title: string; links: [string, st
 
 /* ================= Minh hoạ ================= */
 
-const demoSteps = [
-  { label: 'Nhận số đo từ trạm cảm biến', detail: 'Nhà màng 2 · độ ẩm đất 34%', time: '0,2s' },
-  { label: 'So với ngưỡng của cây trồng', detail: 'Dưa lưới cần 45–70% → đang khô', time: '0,3s' },
-  { label: 'Kiểm tra thời tiết 24 giờ tới', detail: 'Mưa dự báo 0,4 mm · không hoãn', time: '0,6s' },
-  { label: 'Luật “Đất khô” kích hoạt', detail: 'Bật Bơm 1 trong 15 phút', time: '0,8s' },
-  { label: 'Báo về điện thoại', detail: 'Gửi app + Telegram cho quản lý', time: '0,9s' },
-  { label: 'Ghi nhật ký tưới', detail: 'Nguồn: tự động · 150 lít', time: '1,0s' },
-];
-
 function LiveDemo() {
+  const { lang } = useI18n();
+  const demoSteps = lang === 'en' ? [
+    { label: 'Receive telemetry from sensor node', detail: 'Greenhouse 2 · soil moisture 34%', time: '0.2s' },
+    { label: 'Compare against crop thresholds', detail: 'Melon needs 45–70% → too dry', time: '0.3s' },
+    { label: 'Check 24h weather forecast', detail: 'Forecast rain 0.4 mm · proceed', time: '0.6s' },
+    { label: 'Rule “Dry soil” triggered', detail: 'Turn on Pump 1 for 15 minutes', time: '0.8s' },
+    { label: 'Notify manager on mobile', detail: 'Push app + Telegram alert', time: '0.9s' },
+    { label: 'Record irrigation log', detail: 'Source: automation · 150 liters', time: '1.0s' },
+  ] : [
+    { label: 'Nhận số đo từ trạm cảm biến', detail: 'Nhà màng 2 · độ ẩm đất 34%', time: '0,2s' },
+    { label: 'So với ngưỡng của cây trồng', detail: 'Dưa lưới cần 45–70% → đang khô', time: '0,3s' },
+    { label: 'Kiểm tra thời tiết 24 giờ tới', detail: 'Mưa dự báo 0,4 mm · không hoãn', time: '0,6s' },
+    { label: 'Luật “Đất khô” kích hoạt', detail: 'Bật Bơm 1 trong 15 phút', time: '0,8s' },
+    { label: 'Báo về điện thoại', detail: 'Gửi app + Telegram cho quản lý', time: '0,9s' },
+    { label: 'Ghi nhật ký tưới', detail: 'Nguồn: tự động · 150 lít', time: '1,0s' },
+  ];
   const [step, setStep] = useState(0);
   useEffect(() => {
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { setStep(demoSteps.length); return; }
-    const t = setInterval(() => setStep((s) => (s >= demoSteps.length + 2 ? 0 : s + 1)), 900);
-    return () => clearInterval(t);
-  }, []);
+    const timer = setInterval(() => setStep((s) => (s >= demoSteps.length + 2 ? 0 : s + 1)), 900);
+    return () => clearInterval(timer);
+  }, [demoSteps.length]);
   const done = Math.min(step, demoSteps.length);
   return (
-    <Paper withBorder shadow="xl" p={{ base: 'md', sm: 'lg' }} className={classes.demo}>
-      <Group justify="space-between" mb="md" wrap="nowrap">
-        <Group gap="xs" wrap="nowrap">
-          <ThemeIcon size={30} radius="md" variant="light"><IconPlant2 size={18} /></ThemeIcon>
-          <div>
-            <Text fw={700} fz="sm">Nhà màng 2 · Dưa lưới</Text>
-            <Text fz="xs" c="dimmed">Vụ DL-2026-03 · ngày 41/75</Text>
-          </div>
+    <Box className={classes.demoWrap}>
+      <Paper withBorder shadow="xl" p={{ base: 'md', sm: 'lg' }} className={classes.demo}>
+        <Box className={classes.scanBeam} aria-hidden />
+        <Group justify="space-between" mb="md" wrap="nowrap">
+          <Group gap="xs" wrap="nowrap">
+            <ThemeIcon size={30} radius="md" variant="light"><IconPlant2 size={18} /></ThemeIcon>
+            <div>
+              <Text fw={700} fz="sm">{lang === 'en' ? 'Greenhouse 2 · Honeydew Melon' : 'Nhà màng 2 · Dưa lưới'}</Text>
+              <Text fz="xs" c="dimmed">{lang === 'en' ? 'Season DL-2026-03 · day 41/75' : 'Vụ DL-2026-03 · ngày 41/75'}</Text>
+            </div>
+          </Group>
+          <Badge color="red" variant="dot">{lang === 'en' ? 'live' : 'trực tiếp'}</Badge>
         </Group>
-        <Badge color="red" variant="dot">trực tiếp</Badge>
-      </Group>
-      <SimpleGrid cols={3} spacing="xs" mb="md">
-        <Metric label="Nhiệt độ" value="31,4°C" />
-        <Metric label="Độ ẩm" value="72%" />
-        <Metric label="Ẩm đất" value={done >= 4 ? '↑ 38%' : '34%'} warn={done < 4} />
-      </SimpleGrid>
-      <Stack gap={6}>
-        {demoSteps.map((s, i) => {
-          const state = i < done ? 'done' : i === done ? 'active' : 'idle';
-          return (
-            <Group key={s.label} gap="sm" wrap="nowrap" className={classes.demoRow} data-state={state}>
-              <ThemeIcon size={22} radius="xl" variant={state === 'done' ? 'filled' : 'light'} color={state === 'idle' ? 'gray' : 'leaf'}>
-                {state === 'done' ? <IconCheck size={13} /> : <Box className={state === 'active' ? classes.pulse : undefined} w={7} h={7} bg="currentColor" style={{ borderRadius: 9 }} />}
-              </ThemeIcon>
-              <Box style={{ flex: 1, minWidth: 0 }}>
-                <Text fz="sm" fw={600} truncate>{s.label}</Text>
-                <Text fz="xs" c="dimmed" truncate>{s.detail}</Text>
-              </Box>
-              <Text fz="xs" c="dimmed" className="tabular">{state === 'done' ? s.time : '·'}</Text>
-            </Group>
-          );
-        })}
-      </Stack>
-    </Paper>
+        <SimpleGrid cols={3} spacing="xs" mb="md">
+          <Metric label={lang === 'en' ? 'Temp' : 'Nhiệt độ'} value={lang === 'en' ? '31.4°C' : '31,4°C'} />
+          <Metric label={lang === 'en' ? 'Humidity' : 'Độ ẩm'} value="72%" />
+          <Metric label={lang === 'en' ? 'Soil moist' : 'Ẩm đất'} value={done >= 4 ? '↑ 38%' : '34%'} warn={done < 4} />
+        </SimpleGrid>
+        <Stack gap={6}>
+          {demoSteps.map((s, i) => {
+            const state = i < done ? 'done' : i === done ? 'active' : 'idle';
+            return (
+              <Group key={s.label} gap="sm" wrap="nowrap" className={classes.demoRow} data-state={state}>
+                <ThemeIcon size={22} radius="xl" variant={state === 'done' ? 'filled' : 'light'} color={state === 'idle' ? 'gray' : 'leaf'}>
+                  {state === 'done' ? <IconCheck size={13} /> : <Box className={state === 'active' ? classes.pulse : undefined} w={7} h={7} bg="currentColor" style={{ borderRadius: 9 }} />}
+                </ThemeIcon>
+                <Box style={{ flex: 1, minWidth: 0 }}>
+                  <Text fz="sm" fw={600} truncate>{s.label}</Text>
+                  <Text fz="xs" c="dimmed" truncate>{s.detail}</Text>
+                </Box>
+                <Text fz="xs" c="dimmed" className="tabular">{state === 'done' ? s.time : '·'}</Text>
+              </Group>
+            );
+          })}
+        </Stack>
+      </Paper>
+    </Box>
   );
 }
 
@@ -468,21 +567,27 @@ function Metric({ label, value, warn }: { label: string; value: string; warn?: b
   );
 }
 
-const forecast = [
-  { d: 'T2', icon: '☀️', rain: 0, t: '24–33°' },
-  { d: 'T3', icon: '⛅', rain: 1, t: '24–32°' },
-  { d: 'T4', icon: '🌧️', rain: 18, t: '23–28°' },
-  { d: 'T5', icon: '🌦️', rain: 6, t: '23–30°' },
-  { d: 'T6', icon: '☀️', rain: 0, t: '24–33°' },
-];
-
 function WeatherMock() {
+  const { lang } = useI18n();
+  const forecast = lang === 'en' ? [
+    { d: 'Mon', icon: '☀️', rain: 0, t: '24–33°' },
+    { d: 'Tue', icon: '⛅', rain: 1, t: '24–32°' },
+    { d: 'Wed', icon: '🌧️', rain: 18, t: '23–28°' },
+    { d: 'Thu', icon: '🌦️', rain: 6, t: '23–30°' },
+    { d: 'Fri', icon: '☀️', rain: 0, t: '24–33°' },
+  ] : [
+    { d: 'T2', icon: '☀️', rain: 0, t: '24–33°' },
+    { d: 'T3', icon: '⛅', rain: 1, t: '24–32°' },
+    { d: 'T4', icon: '🌧️', rain: 18, t: '23–28°' },
+    { d: 'T5', icon: '🌦️', rain: 6, t: '23–30°' },
+    { d: 'T6', icon: '☀️', rain: 0, t: '24–33°' },
+  ];
   return (
-    <Paper withBorder shadow="md" p="lg">
+    <Paper withBorder shadow="md" p="lg" className={classes.glassMock}>
       <Group justify="space-between" mb="md">
         <div>
-          <Text fw={700}>Thời tiết tại vườn</Text>
-          <Text fz="xs" c="dimmed">Nông trại Đức Trọng · Lâm Đồng</Text>
+          <Text fw={700}>{lang === 'en' ? 'On-farm weather' : 'Thời tiết tại vườn'}</Text>
+          <Text fz="xs" c="dimmed">{lang === 'en' ? 'Duc Trong Farm · Lam Dong' : 'Nông trại Đức Trọng · Lâm Đồng'}</Text>
         </div>
         <Text fz={32} fw={800} className="tabular">29°</Text>
       </Group>
@@ -497,9 +602,9 @@ function WeatherMock() {
         ))}
       </SimpleGrid>
       <Stack gap="xs" mt="md">
-        <ScheduleRow title="Tưới sáng · 06:00" status="Đã tưới · 20 phút" color="leaf" />
-        <ScheduleRow title="Tưới sáng · T4" status="Hoãn · dự báo mưa 18 mm" color="blue" />
-        <ScheduleRow title="Tưới chiều · 17:00" status="Bỏ qua · ẩm đất 68%" color="gray" />
+        <ScheduleRow title={lang === 'en' ? 'Morning · 06:00' : 'Tưới sáng · 06:00'} status={lang === 'en' ? 'Completed · 20m' : 'Đã tưới · 20 phút'} color="leaf" />
+        <ScheduleRow title={lang === 'en' ? 'Morning · Wed' : 'Tưới sáng · T4'} status={lang === 'en' ? 'Postponed · 18 mm rain' : 'Hoãn · dự báo mưa 18 mm'} color="blue" />
+        <ScheduleRow title={lang === 'en' ? 'Afternoon · 17:00' : 'Tưới chiều · 17:00'} status={lang === 'en' ? 'Skipped · soil 68%' : 'Bỏ qua · ẩm đất 68%'} color="gray" />
       </Stack>
     </Paper>
   );
@@ -514,71 +619,86 @@ function ScheduleRow({ title, status, color }: { title: string; status: string; 
   );
 }
 
-const trace = ['Gieo hạt', 'Bón lót', 'Bón thúc ×3', 'Phun sinh học', 'Thu hoạch'];
-
 function TraceMock() {
+  const { lang } = useI18n();
+  const trace = lang === 'en'
+    ? ['Sowing', 'Basal fertilizing', 'Top dressing ×3', 'Bio spraying', 'Harvest']
+    : ['Gieo hạt', 'Bón lót', 'Bón thúc ×3', 'Phun sinh học', 'Thu hoạch'];
   return (
-    <Paper withBorder shadow="md" p="lg">
+    <Paper withBorder shadow="md" p="lg" className={classes.glassMock}>
       <Group justify="space-between" align="flex-start" wrap="nowrap" mb="md">
         <div>
-          <Text fz="xs" c="dimmed">Lô thu hoạch</Text>
-          <Text fw={800} fz="lg">DL-2026-03 · Dưa lưới</Text>
-          <Text fz="sm" c="dimmed">Nhà màng 2 · thu hoạch 12/11/2026</Text>
+          <Text fz="xs" c="dimmed">{lang === 'en' ? 'Harvest batch' : 'Lô thu hoạch'}</Text>
+          <Text fw={800} fz="lg">{lang === 'en' ? 'DL-2026-03 · Honeydew Melon' : 'DL-2026-03 · Dưa lưới'}</Text>
+          <Text fz="sm" c="dimmed">{lang === 'en' ? 'Greenhouse 2 · harvested 12/11/2026' : 'Nhà màng 2 · thu hoạch 12/11/2026'}</Text>
         </div>
-        <Box className={classes.qr} aria-hidden />
+        <Box className={classes.qrBox} aria-hidden>
+          <Box className={classes.qr} />
+          <Box className={classes.qrScan} />
+        </Box>
       </Group>
       <Group gap={6} mb="md">
-        <Badge>Loại A</Badge><Badge color="teal">1.240 kg</Badge><Badge color="gray">VietGAP</Badge>
+        <Badge>{lang === 'en' ? 'Grade A' : 'Loại A'}</Badge>
+        <Badge color="teal">{lang === 'en' ? '1,240 kg' : '1.240 kg'}</Badge>
+        <Badge color="gray">VietGAP</Badge>
       </Group>
-      <Text fz="sm" fw={600} mb={8}>Hành trình</Text>
+      <Text fz="sm" fw={600} mb={8}>{lang === 'en' ? 'Journey' : 'Hành trình'}</Text>
       <Group gap={4} wrap="wrap">
-        {trace.map((t, i) => (
-          <Group key={t} gap={4} wrap="nowrap">
-            <Badge variant={i === trace.length - 1 ? 'filled' : 'light'} size="lg">{t}</Badge>
+        {trace.map((item, i) => (
+          <Group key={item} gap={4} wrap="nowrap">
+            <Badge variant={i === trace.length - 1 ? 'filled' : 'light'} size="lg">{item}</Badge>
             {i < trace.length - 1 && <IconArrowRight size={14} color="var(--mantine-color-dimmed)" />}
           </Group>
         ))}
       </Group>
-      <Group gap={6} mt="md" c="dimmed" fz="xs"><IconHistory size={14} /> Mọi thay đổi nhật ký đều được lưu vết</Group>
+      <Group gap={6} mt="md" c="dimmed" fz="xs">
+        <IconHistory size={14} /> {lang === 'en' ? 'Every log change is recorded in the audit trail' : 'Mọi thay đổi nhật ký đều được lưu vết'}
+      </Group>
     </Paper>
   );
 }
 
 function PhoneMock() {
+  const { lang } = useI18n();
   return (
-    <Box className={classes.phone}>
-      <Box className={classes.phoneScreen}>
-        <Group justify="space-between" mb="sm">
-          <Text fw={800} fz="sm">Chào buổi sáng 👋</Text>
-          <Badge size="xs" color="leaf" variant="dot">online</Badge>
-        </Group>
-        <SimpleGrid cols={2} spacing={6} mb="sm">
-          <PhoneStat label="Thiết bị" value="12/12" />
-          <PhoneStat label="Cảnh báo" value="1" warn />
-          <PhoneStat label="Tưới hôm nay" value="4 lần" />
-          <PhoneStat label="Nước" value="620 L" />
-        </SimpleGrid>
-        <Paper withBorder p={8} radius="md" mb={6}>
-          <Group gap={6} wrap="nowrap">
-            <IconAlertTriangle size={16} color="var(--mantine-color-orange-6)" />
-            <Box style={{ minWidth: 0 }}>
-              <Text fz={11} fw={700} truncate>Nhiệt độ cao · Nhà màng 1</Text>
-              <Text fz={10} c="dimmed">36,2°C · 2 phút trước</Text>
-            </Box>
+    <Box className={classes.phoneWrap}>
+      <Box className={classes.phone}>
+        <Box className={classes.phoneScreen}>
+          <Group justify="space-between" mb="sm">
+            <Text fw={800} fz="sm">{lang === 'en' ? 'Good morning 👋' : 'Chào buổi sáng 👋'}</Text>
+            <Badge size="xs" color="leaf" variant="dot">online</Badge>
           </Group>
-        </Paper>
-        <Paper withBorder p={8} radius="md">
-          <Group justify="space-between" mb={4}><Text fz={11} fw={700}>Dưa lưới · NM2</Text><Text fz={10} c="dimmed">còn 34 ngày</Text></Group>
-          <Progress value={55} size="sm" radius="xl" />
-        </Paper>
-        <Stack gap={6} mt="sm">
-          {['Bơm 1', 'Quạt hút'].map((a, i) => (
-            <Group key={a} justify="space-between" p={8} style={{ border: '1px solid var(--mantine-color-default-border)', borderRadius: 10 }}>
-              <Text fz={11} fw={600}>{a}</Text>
-              <Box className={classes.toggle} data-on={i === 0 || undefined} />
+          <SimpleGrid cols={2} spacing={6} mb="sm">
+            <PhoneStat label={lang === 'en' ? 'Devices' : 'Thiết bị'} value="12/12" />
+            <PhoneStat label={lang === 'en' ? 'Alerts' : 'Cảnh báo'} value="1" warn />
+            <PhoneStat label={lang === 'en' ? 'Watered today' : 'Tưới hôm nay'} value={lang === 'en' ? '4 runs' : '4 lần'} />
+            <PhoneStat label={lang === 'en' ? 'Water' : 'Nước'} value="620 L" />
+          </SimpleGrid>
+          <Paper withBorder p={8} radius="md" mb={6}>
+            <Group gap={6} wrap="nowrap">
+              <IconAlertTriangle size={16} color="var(--mantine-color-orange-6)" />
+              <Box style={{ minWidth: 0 }}>
+                <Text fz={11} fw={700} truncate>{lang === 'en' ? 'High temp · Greenhouse 1' : 'Nhiệt độ cao · Nhà màng 1'}</Text>
+                <Text fz={10} c="dimmed">{lang === 'en' ? '36.2°C · 2m ago' : '36,2°C · 2 phút trước'}</Text>
+              </Box>
             </Group>
-          ))}
-        </Stack>
+          </Paper>
+          <Paper withBorder p={8} radius="md">
+            <Group justify="space-between" mb={4}>
+              <Text fz={11} fw={700}>{lang === 'en' ? 'Melon · GH2' : 'Dưa lưới · NM2'}</Text>
+              <Text fz={10} c="dimmed">{lang === 'en' ? '34d left' : 'còn 34 ngày'}</Text>
+            </Group>
+            <Progress value={55} size="sm" radius="xl" />
+          </Paper>
+          <Stack gap={6} mt="sm">
+            {(lang === 'en' ? ['Pump 1', 'Exhaust fan'] : ['Bơm 1', 'Quạt hút']).map((a, i) => (
+              <Group key={a} justify="space-between" p={8} style={{ border: '1px solid var(--mantine-color-default-border)', borderRadius: 10 }}>
+                <Text fz={11} fw={600}>{a}</Text>
+                <Box className={classes.toggle} data-on={i === 0 || undefined} />
+              </Group>
+            ))}
+          </Stack>
+        </Box>
       </Box>
     </Box>
   );

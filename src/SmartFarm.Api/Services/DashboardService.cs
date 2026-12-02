@@ -18,6 +18,7 @@ public interface IDashboardService
 public class DashboardService(
     IUnitOfWork uow,
     IAccessService access,
+    ICurrentUser currentUser,
     IAlertService alertService,
     IOptions<SmartFarmOptions> options) : IDashboardService
 {
@@ -43,6 +44,13 @@ public class DashboardService(
         var todayStartUtc = TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(localToday, DateTimeKind.Unspecified), tz);
 
         var harvestMonth = uow.HarvestRecords.Query().Where(h => seasonIds.Contains(h.PlantingSeasonId) && h.HarvestDate >= monthStart);
+        var financeSeasons = access.FinanceSeasons();
+        if (farmId.HasValue) financeSeasons = financeSeasons.Where(s => s.Zone!.FarmId == farmId);
+        var financeSeasonIds = financeSeasons.Select(s => s.Id);
+        var canViewFinance = currentUser.CanAccessAllFarms ||
+                             (farmId.HasValue
+                                 ? await access.CanViewFinanceAsync(farmId.Value, ct)
+                                 : await access.FinanceFarms().AnyAsync(ct));
         var irrigationToday = uow.IrrigationLogs.Query().Where(l => zoneIds.Contains(l.ZoneId) && l.StartedAt >= todayStartUtc && l.ActuatorCount > 0);
 
         var activeSeasons = await seasons.AsNoTracking()
@@ -63,10 +71,16 @@ public class DashboardService(
             ActiveSeasons = activeSeasons.Count,
             UnresolvedAlerts = await alertService.CountUnresolvedAsync(farmId, ct),
             HarvestKgThisMonth = await harvestMonth.SumAsync(h => (decimal?)h.QuantityKg, ct) ?? 0,
-            RevenueThisMonth = await harvestMonth.SumAsync(h => (decimal?)(h.QuantityKg * (h.UnitPrice ?? 0)), ct) ?? 0,
-            CostThisMonth = await uow.FarmActivities.Query()
-                .Where(a => seasonIds.Contains(a.PlantingSeasonId) && a.PerformedAt >= monthStart)
-                .SumAsync(a => (decimal?)a.Cost, ct) ?? 0,
+            RevenueThisMonth = canViewFinance
+                ? await uow.HarvestRecords.Query().Where(h => financeSeasonIds.Contains(h.PlantingSeasonId) && h.HarvestDate >= monthStart)
+                    .SumAsync(h => (decimal?)(h.QuantityKg * (h.UnitPrice ?? 0)), ct) ?? 0
+                : 0,
+            CostThisMonth = canViewFinance
+                ? await uow.FarmActivities.Query()
+                    .Where(a => financeSeasonIds.Contains(a.PlantingSeasonId) && a.PerformedAt >= monthStart)
+                    .SumAsync(a => (decimal?)a.Cost, ct) ?? 0
+                : 0,
+            CanViewFinance = canViewFinance,
             IrrigationRunsToday = await irrigationToday.CountAsync(ct),
             WaterUsedLitersToday = await irrigationToday.SumAsync(l => l.WaterVolumeLiters, ct) ?? 0,
             RecentAlerts = await uow.Alerts.QueryNoTracking()
@@ -82,6 +96,10 @@ public class DashboardService(
         var seasons = access.Seasons();
         if (q.FarmId.HasValue) seasons = seasons.Where(s => s.Zone!.FarmId == q.FarmId);
         var seasonIds = seasons.Select(s => s.Id);
+        var financeIds = (await access.FinanceSeasons()
+            .Where(s => !q.FarmId.HasValue || s.Zone!.FarmId == q.FarmId)
+            .Select(s => s.Id)
+            .ToListAsync(ct)).ToHashSet();
 
         var query = uow.HarvestRecords.Query().Where(h => seasonIds.Contains(h.PlantingSeasonId));
         if (q.From.HasValue) query = query.Where(h => h.HarvestDate >= q.From);
@@ -89,6 +107,7 @@ public class DashboardService(
 
         var rows = await query.Select(h => new
         {
+            h.PlantingSeasonId,
             h.QuantityKg,
             Revenue = h.QuantityKg * (h.UnitPrice ?? 0),
             h.HarvestDate,
@@ -96,17 +115,19 @@ public class DashboardService(
             CropName = h.PlantingSeason.Crop!.Name
         }).ToListAsync(ct);
 
+        decimal SafeRev(int sId, decimal rev) => financeIds.Contains(sId) ? rev : 0;
+
         return new HarvestReportDto
         {
             TotalQuantityKg = rows.Sum(r => r.QuantityKg),
-            TotalRevenue = rows.Sum(r => r.Revenue),
+            TotalRevenue = rows.Sum(r => SafeRev(r.PlantingSeasonId, r.Revenue)),
             ByCrop = rows.GroupBy(r => new { r.CropId, r.CropName })
                 .Select(g => new HarvestByCropDto
                 {
                     CropId = g.Key.CropId,
                     CropName = g.Key.CropName,
                     QuantityKg = g.Sum(r => r.QuantityKg),
-                    Revenue = g.Sum(r => r.Revenue),
+                    Revenue = g.Sum(r => SafeRev(r.PlantingSeasonId, r.Revenue)),
                     HarvestCount = g.Count()
                 }).OrderByDescending(x => x.Revenue).ToList(),
             ByMonth = rows.GroupBy(r => new { r.HarvestDate.Year, r.HarvestDate.Month })
@@ -115,7 +136,7 @@ public class DashboardService(
                     Year = g.Key.Year,
                     Month = g.Key.Month,
                     QuantityKg = g.Sum(r => r.QuantityKg),
-                    Revenue = g.Sum(r => r.Revenue)
+                    Revenue = g.Sum(r => SafeRev(r.PlantingSeasonId, r.Revenue))
                 }).OrderBy(x => x.Year).ThenBy(x => x.Month).ToList()
         };
     }

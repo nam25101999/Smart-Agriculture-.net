@@ -4,16 +4,18 @@ import { IconMail, IconMailCheck } from '@tabler/icons-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { publicPost } from '../../api/client';
+import { useI18n } from '../../i18n/I18nContext';
 import { errorMessage } from '../../lib/notify';
 import AuthLayout from './AuthLayout';
 
 export default function ForgotPasswordPage() {
+  const { t } = useI18n();
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const form = useForm({
     initialValues: { email: '' },
-    validate: { email: (v) => (/^\S+@\S+\.\S+$/.test(v.trim()) ? null : 'Email không hợp lệ') },
+    validate: { email: (v) => (/^\S+@\S+\.\S+$/.test(v.trim()) ? null : t('auth.invalidEmail')) },
   });
 
   async function submit({ email }: { email: string }) {
@@ -30,21 +32,21 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <AuthLayout title="Quên mật khẩu" subtitle="Nhập email tài khoản, chúng tôi sẽ gửi đường dẫn đặt lại mật khẩu.">
+    <AuthLayout title={t('auth.forgotTitle')} subtitle={t('auth.forgotSubtitle')}>
       {sent ? (
         <Stack>
-          <Alert color="leaf" icon={<IconMailCheck size={18} />} title="Đã gửi yêu cầu">
-            Nếu email có trong hệ thống, bạn sẽ nhận được thư hướng dẫn trong vài phút. Hãy kiểm tra cả hộp thư rác.
+          <Alert color="leaf" icon={<IconMailCheck size={18} />} title={t('auth.forgotSentTitle')}>
+            {t('auth.forgotSentBody')}
           </Alert>
-          <Anchor component={Link} to="/login" ta="center">Quay lại đăng nhập</Anchor>
+          <Anchor component={Link} to="/login" ta="center">{t('auth.backToLogin')}</Anchor>
         </Stack>
       ) : (
         <form onSubmit={form.onSubmit(submit)}>
           <Stack>
-            <TextInput label="Email" leftSection={<IconMail size={16} />} autoFocus {...form.getInputProps('email')} />
+            <TextInput label={t('auth.email')} leftSection={<IconMail size={16} />} autoFocus {...form.getInputProps('email')} />
             {error && <Text c="red" fz="sm">{error}</Text>}
-            <Button type="submit" loading={busy} fullWidth size="md">Gửi đường dẫn đặt lại</Button>
-            <Anchor component={Link} to="/login" ta="center" fz="sm">Quay lại đăng nhập</Anchor>
+            <Button type="submit" loading={busy} fullWidth size="md">{t('auth.sendResetLink')}</Button>
+            <Anchor component={Link} to="/login" ta="center" fz="sm">{t('auth.backToLogin')}</Anchor>
           </Stack>
         </form>
       )}

@@ -3,12 +3,15 @@ import { useForm } from '@mantine/form';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../api/client';
 import type { Actuator, AutomationRule, ComparisonOperator, SensorMetric } from '../../api/types';
-import { metricLabel, metricOptions, operatorLabel, operatorOptions } from '../../lib/format';
+import { useI18n } from '../../i18n/I18nContext';
+import { getLabels } from '../../lib/format';
 import { notifyError, notifySuccess } from '../../lib/notify';
 
 export function RuleForm({ zoneId, actuators, rule, opened, onClose }: {
   zoneId: number; actuators: Actuator[]; rule?: AutomationRule; opened: boolean; onClose: () => void;
 }) {
+  const { lang, t } = useI18n();
+  const L = getLabels(lang);
   const qc = useQueryClient();
   const form = useForm({
     initialValues: {
@@ -18,8 +21,8 @@ export function RuleForm({ zoneId, actuators, rule, opened, onClose }: {
       cooldownMinutes: rule?.cooldownMinutes ?? 30, isEnabled: rule?.isEnabled ?? true,
     },
     validate: {
-      name: (v) => (v.trim() ? null : 'Nhập tên luật'),
-      actuatorId: (v) => (v ? null : 'Chọn thiết bị'),
+      name: (v) => (v.trim() ? null : t('rules.enterName')),
+      actuatorId: (v) => (v ? null : t('rules.selectDevice')),
     },
   });
   const v = form.values;
@@ -33,40 +36,40 @@ export function RuleForm({ zoneId, actuators, rule, opened, onClose }: {
       };
       return rule ? api.put(`/api/automation-rules/${rule.id}`, body) : api.post('/api/automation-rules', body);
     },
-    onSuccess: () => { notifySuccess('Đã lưu luật tự động'); void qc.invalidateQueries({ queryKey: ['rules', zoneId] }); onClose(); },
+    onSuccess: () => { notifySuccess(t('zones.ruleSavedMsg')); void qc.invalidateQueries({ queryKey: ['rules', zoneId] }); onClose(); },
     onError: (e) => notifyError(e),
   });
   return (
-    <Modal opened={opened} onClose={onClose} title={rule ? 'Sửa luật tự động' : 'Thêm luật tự động'} size="lg">
+    <Modal opened={opened} onClose={onClose} title={rule ? t('zones.editRule') : t('zones.addRule')} size="lg">
       <form onSubmit={form.onSubmit((x) => save.mutate(x))}>
         <Stack>
-          <TextInput label="Tên luật" required placeholder="vd. Bật quạt khi nóng" data-autofocus {...form.getInputProps('name')} />
-          <Text fw={600} fz="sm">NẾU</Text>
+          <TextInput label={t('rules.name')} required placeholder={t('rules.namePlaceholder')} data-autofocus {...form.getInputProps('name')} />
+          <Text fw={600} fz="sm">{t('rules.if')}</Text>
           <SimpleGrid cols={{ base: 1, xs: 3 }}>
-            <Select label="Chỉ số" data={metricOptions} {...form.getInputProps('metric')} />
-            <Select label="Điều kiện" data={operatorOptions} {...form.getInputProps('operator')} />
-            <NumberInput label="Ngưỡng" decimalScale={2} {...form.getInputProps('threshold')} />
+            <Select label={t('rules.metric')} data={L.metricOptions} {...form.getInputProps('metric')} />
+            <Select label={t('rules.operator')} data={L.operatorOptions} {...form.getInputProps('operator')} />
+            <NumberInput label={t('rules.threshold')} decimalScale={2} {...form.getInputProps('threshold')} />
           </SimpleGrid>
-          <Text fw={600} fz="sm">THÌ</Text>
+          <Text fw={600} fz="sm">{t('rules.then')}</Text>
           <SimpleGrid cols={{ base: 1, xs: 2 }}>
-            <Select label="Thiết bị" data={actuators.map((a) => ({ value: String(a.id), label: a.name }))}
-              nothingFoundMessage="Khu vực chưa có thiết bị chấp hành" {...form.getInputProps('actuatorId')} />
+            <Select label={t('rules.device')} data={actuators.map((a) => ({ value: String(a.id), label: a.name }))}
+              nothingFoundMessage={t('rules.noActuators')} {...form.getInputProps('actuatorId')} />
             <div>
-              <Text fz="sm" fw={500} mb={4}>Hành động</Text>
-              <SegmentedControl fullWidth data={[{ value: 'on', label: 'Bật' }, { value: 'off', label: 'Tắt' }]} {...form.getInputProps('turnOn')} />
+              <Text fz="sm" fw={500} mb={4}>{t('rules.action')}</Text>
+              <SegmentedControl fullWidth data={[{ value: 'on', label: t('common.on') }, { value: 'off', label: t('common.off') }]} {...form.getInputProps('turnOn')} />
             </div>
-            <NumberInput label="Tự tắt sau (phút)" min={1} max={1440} placeholder="Không tự tắt" disabled={v.turnOn !== 'on'} {...form.getInputProps('durationMinutes')} />
-            <NumberInput label="Chờ giữa 2 lần kích hoạt (phút)" min={0} max={1440} {...form.getInputProps('cooldownMinutes')} />
+            <NumberInput label={t('rules.autoOffAfter')} min={1} max={1440} placeholder={t('rules.noAutoOff')} disabled={v.turnOn !== 'on'} {...form.getInputProps('durationMinutes')} />
+            <NumberInput label={t('rules.cooldown')} min={0} max={1440} {...form.getInputProps('cooldownMinutes')} />
           </SimpleGrid>
           <Text fz="sm" c="dimmed" p="sm" bg="var(--mantine-color-default-hover)" style={{ borderRadius: 8 }}>
-            Nếu <b>{metricLabel[v.metric]?.label.toLowerCase()}</b> {operatorLabel[v.operator]} <b>{v.threshold}{metricLabel[v.metric]?.unit}</b> thì
-            <b> {v.turnOn === 'on' ? 'bật' : 'tắt'} {actuatorName}</b>
-            {v.turnOn === 'on' && v.durationMinutes !== '' ? ` trong ${v.durationMinutes} phút` : ''}.
+            {t('rules.previewPrefix')} <b>{L.metricLabel[v.metric]?.label.toLowerCase()}</b> {L.operatorLabel[v.operator]} <b>{v.threshold}{L.metricLabel[v.metric]?.unit}</b> {t('rules.previewThen')}{' '}
+            <b>{v.turnOn === 'on' ? t('common.on').toLowerCase() : t('common.off').toLowerCase()} {actuatorName}</b>
+            {v.turnOn === 'on' && v.durationMinutes !== '' ? ` ${t('rules.previewFor', { m: v.durationMinutes })}` : ''}.
           </Text>
-          <Switch label="Đang bật" {...form.getInputProps('isEnabled', { type: 'checkbox' })} />
+          <Switch label={t('common.enabled')} {...form.getInputProps('isEnabled', { type: 'checkbox' })} />
           <Group justify="flex-end" mt="sm">
-            <Button variant="default" onClick={onClose}>Hủy</Button>
-            <Button type="submit" loading={save.isPending}>Lưu</Button>
+            <Button variant="default" onClick={onClose}>{t('common.cancel')}</Button>
+            <Button type="submit" loading={save.isPending}>{t('common.save')}</Button>
           </Group>
         </Stack>
       </form>

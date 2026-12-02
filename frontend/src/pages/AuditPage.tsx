@@ -5,20 +5,29 @@ import { Fragment, useState } from 'react';
 import { api, saveBlob } from '../api/client';
 import type { AuditLog, Paged } from '../api/types';
 import { EmptyState, PageHeader, Pager, QueryView } from '../components/ui';
+import { useI18n } from '../i18n/I18nContext';
 import { fmtDateTime } from '../lib/format';
 import { notifyError } from '../lib/notify';
 
-const actionLabel = { Create: 'Tạo', Update: 'Sửa', Delete: 'Xóa' } as const;
 const actionColor = { Create: 'leaf', Update: 'blue', Delete: 'red' } as const;
-const entityLabel: Record<string, string> = {
-  Actuator: 'Thiết bị chấp hành', Farm: 'Nông trại', Zone: 'Khu vực', Crop: 'Cây trồng', PlantingSeason: 'Vụ mùa',
-  HarvestRecord: 'Thu hoạch', FarmActivity: 'Nhật ký canh tác', IrrigationSchedule: 'Lịch tưới', AutomationRule: 'Luật tự động',
-  IotDevice: 'Thiết bị IoT', User: 'Người dùng', FileAttachment: 'File', Alert: 'Cảnh báo',
-};
 
 type Diff = { old: unknown; new: unknown };
 
 export default function AuditPage() {
+  const { lang, t } = useI18n();
+  const actionLabel = lang === 'en'
+    ? { Create: 'Create', Update: 'Update', Delete: 'Delete' } as const
+    : { Create: 'Tạo', Update: 'Sửa', Delete: 'Xóa' } as const;
+  const entityLabel: Record<string, string> = lang === 'en' ? {
+    Actuator: 'Actuator', Farm: 'Farm', Zone: 'Zone', Crop: 'Crop', PlantingSeason: 'Season',
+    HarvestRecord: 'Harvest', FarmActivity: 'Activity Log', IrrigationSchedule: 'Schedule', AutomationRule: 'Automation Rule',
+    IotDevice: 'IoT Device', User: 'User', FileAttachment: 'File', Alert: 'Alert', FarmMember: 'Farm Member',
+  } : {
+    Actuator: 'Thiết bị chấp hành', Farm: 'Nông trại', Zone: 'Khu vực', Crop: 'Cây trồng', PlantingSeason: 'Vụ mùa',
+    HarvestRecord: 'Thu hoạch', FarmActivity: 'Nhật ký canh tác', IrrigationSchedule: 'Lịch tưới', AutomationRule: 'Luật tự động',
+    IotDevice: 'Thiết bị IoT', User: 'Người dùng', FileAttachment: 'File', Alert: 'Cảnh báo', FarmMember: 'Thành viên nông trại',
+  };
+
   const [entityType, setEntityType] = useState<string | null>(null);
   const [action, setAction] = useState<string | null>(null);
   const [who, setWho] = useState<string | null>(null);
@@ -30,24 +39,28 @@ export default function AuditPage() {
 
   return (
     <>
-      <PageHeader title="Nhật ký thao tác" description="Ai đã làm gì, lúc nào – tự động ghi lại mọi thay đổi dữ liệu"
+      <PageHeader title={t('audit.title')} description={t('audit.desc')}
         actions={<Button variant="default" leftSection={<IconDownload size={16} />}
-          onClick={async () => { try { saveBlob(await api.blob('/api/audit-logs/export', filter), 'nhat-ky-thao-tac.csv'); } catch (e) { notifyError(e); } }}>Xuất CSV</Button>} />
+          onClick={async () => { try { saveBlob(await api.blob('/api/audit-logs/export', filter), 'audit-logs.csv'); } catch (e) { notifyError(e); } }}>{t('common.exportCsv')}</Button>} />
       <Group mb="md" gap="sm">
-        <Select placeholder="Mọi loại dữ liệu" clearable searchable value={entityType} onChange={reset(setEntityType)} w={210}
+        <Select placeholder={t('audit.allEntities')} clearable searchable value={entityType} onChange={reset(setEntityType)} w={210}
           data={Object.entries(entityLabel).map(([value, label]) => ({ value, label }))} />
-        <Select placeholder="Mọi thao tác" clearable value={action} onChange={reset(setAction)} w={150}
-          data={[{ value: 'Create', label: 'Tạo' }, { value: 'Update', label: 'Sửa' }, { value: 'Delete', label: 'Xóa' }]} />
-        <Select placeholder="Người dùng + hệ thống" clearable value={who} onChange={reset(setWho)} w={200}
-          data={[{ value: 'false', label: 'Chỉ người dùng' }, { value: 'true', label: 'Chỉ hệ thống' }]} />
+        <Select placeholder={t('audit.allActions')} clearable value={action} onChange={reset(setAction)} w={150}
+          data={[
+            { value: 'Create', label: actionLabel.Create },
+            { value: 'Update', label: actionLabel.Update },
+            { value: 'Delete', label: actionLabel.Delete },
+          ]} />
+        <Select placeholder={t('audit.whoAll')} clearable value={who} onChange={reset(setWho)} w={200}
+          data={[{ value: 'false', label: t('audit.whoUsers') }, { value: 'true', label: t('audit.whoSystem') }]} />
       </Group>
       <Card p={0}>
         <QueryView query={q}>
-          {(data) => data.items.length === 0 ? <EmptyState title="Không có thao tác nào" /> : (
+          {(data) => data.items.length === 0 ? <EmptyState title={t('audit.empty')} /> : (
             <>
               <Table.ScrollContainer minWidth={720}>
                 <Table>
-                  <Table.Thead><Table.Tr><Table.Th pl="lg">Thời gian</Table.Th><Table.Th>Người thực hiện</Table.Th><Table.Th>Thao tác</Table.Th><Table.Th>Dữ liệu</Table.Th><Table.Th /></Table.Tr></Table.Thead>
+                  <Table.Thead><Table.Tr><Table.Th pl="lg">{t('audit.colTime')}</Table.Th><Table.Th>{t('audit.colActor')}</Table.Th><Table.Th>{t('audit.colAction')}</Table.Th><Table.Th>{t('audit.colEntity')}</Table.Th><Table.Th /></Table.Tr></Table.Thead>
                   <Table.Tbody>
                     {data.items.map((a) => (
                       <Fragment key={a.id}>
@@ -57,7 +70,7 @@ export default function AuditPage() {
                           <Table.Td><Badge color={actionColor[a.action]}>{actionLabel[a.action]}</Badge></Table.Td>
                           <Table.Td>{entityLabel[a.entityType] ?? a.entityType} <Text span c="dimmed">#{a.entityId}</Text></Table.Td>
                           <Table.Td pr="lg" ta="right">
-                            {a.changes && <Button size="compact-xs" variant="subtle" onClick={() => setExpanded(expanded === a.id ? null : a.id)}>{expanded === a.id ? 'Ẩn' : 'Chi tiết'}</Button>}
+                            {a.changes && <Button size="compact-xs" variant="subtle" onClick={() => setExpanded(expanded === a.id ? null : a.id)}>{expanded === a.id ? t('common.hide') : t('common.details')}</Button>}
                           </Table.Td>
                         </Table.Tr>
                         {expanded === a.id && a.changes && (

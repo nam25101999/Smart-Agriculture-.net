@@ -5,7 +5,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import { getSession } from '../api/client';
 import type { Alert } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
-import { severityColor } from '../lib/format';
+import { getFormatLang, severityColor } from '../lib/format';
 
 export type RealtimeStatus = 'connecting' | 'connected' | 'disconnected';
 const RealtimeContext = createContext<RealtimeStatus>('disconnected');
@@ -33,7 +33,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       refresh('alerts', 'overview', 'farm-summary', 'zone-conditions');
       notifications.show({
         color: severityColor[alert?.severity] ?? 'orange',
-        title: alert?.title ?? 'Cảnh báo mới',
+        title: alert?.title ?? (getFormatLang() === 'en' ? 'New alert' : 'Cảnh báo mới'),
         message: alert?.message,
         autoClose: alert?.severity === 'Critical' ? false : 8000,
       });

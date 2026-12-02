@@ -1,12 +1,14 @@
-// Bản sao từ frontend/src/api/types.ts – sửa ở cả hai nơi khi API thay đổi
-// Kiểu dữ liệu khớp với JSON của Smart Farm API (camelCase, enum dạng chuỗi)
+// Đồng bộ từ frontend/src/api/types.ts
 
 export type Role = 'Admin' | 'Manager' | 'Farmer';
+export type FarmRole = 'Viewer' | 'Worker' | 'Owner';
 export type AlertSeverity = 'Info' | 'Warning' | 'Critical';
 export type SeasonStatus = 'Planned' | 'Growing' | 'Harvesting' | 'Completed' | 'Failed';
 export type ZoneType = 'OpenField' | 'Greenhouse' | 'Hydroponic' | 'VerticalFarm';
 export type ActuatorType = 'WaterPump' | 'DripValve' | 'VentilationFan' | 'ShadeCurtain' | 'GrowLight' | 'Heater' | 'Mister';
+export type ActivityType = 'Fertilizing' | 'PestControl' | 'Pruning' | 'Weeding' | 'Seeding' | 'SoilPreparation' | 'Inspection' | 'Other';
 export type FileKind = 'Image' | 'Document';
+export type FileOwnerType = 'Farm' | 'Zone' | 'Crop' | 'PlantingSeason' | 'FarmActivity' | 'HarvestRecord' | 'User';
 
 export interface Paged<T> {
   items: T[];
@@ -71,6 +73,7 @@ export interface Overview {
   harvestKgThisMonth: number;
   revenueThisMonth: number;
   costThisMonth: number;
+  canViewFinance?: boolean;
   irrigationRunsToday: number;
   waterUsedLitersToday: number;
   recentAlerts: Alert[];
@@ -85,6 +88,17 @@ export interface Farm {
   latitude?: number | null;
   longitude?: number | null;
   userId?: number | null;
+  myRole?: FarmRole | null;
+}
+
+export interface FarmMember {
+  userId: number;
+  fullName: string;
+  email: string;
+  systemRole: Role;
+  role: FarmRole;
+  isPrimaryOwner: boolean;
+  addedAt: string;
 }
 
 export interface Zone {
@@ -140,15 +154,8 @@ export interface FarmSummary {
   unresolvedAlertCount: number;
   totalHarvestKg: number;
   totalRevenue: number;
+  canViewFinance?: boolean;
   zones: ZoneConditions[];
-}
-
-export interface SensorAggregate {
-  periodStart: string;
-  sampleCount: number;
-  avgTemperature: number;
-  avgHumidity: number;
-  avgSoilMoisture: number;
 }
 
 export interface Actuator {
@@ -177,18 +184,6 @@ export interface IrrigationSchedule {
   lastRunAt?: string | null;
 }
 
-export interface IrrigationLog {
-  id: number;
-  zoneId: number;
-  irrigationScheduleId?: number | null;
-  source: string;
-  startedAt: string;
-  durationMinutes: number;
-  waterVolumeLiters?: number | null;
-  actuatorCount: number;
-  notes?: string | null;
-}
-
 export interface CurrentWeather {
   time: string;
   temperatureC?: number | null;
@@ -213,6 +208,13 @@ export interface Weather {
   daily: DailyWeather[];
 }
 
+export interface Crop {
+  id: number;
+  name: string;
+  category?: string | null;
+  growthDurationDays?: number | null;
+}
+
 export interface PlantingSeason {
   id: number;
   zoneId: number;
@@ -220,9 +222,47 @@ export interface PlantingSeason {
   seasonCode: string;
   startDate: string;
   expectedHarvestDate?: string | null;
+  actualHarvestDate?: string | null;
   status: SeasonStatus;
   estimatedYieldKg: number;
   actualYieldKg: number;
+  notes?: string | null;
+}
+
+export interface SeasonSummary {
+  seasonId: number;
+  seasonCode: string;
+  cropName: string;
+  zoneName: string;
+  status: SeasonStatus;
+  startDate: string;
+  expectedHarvestDate?: string | null;
+  daysSinceStart: number;
+  daysToHarvest?: number | null;
+  estimatedYieldKg: number;
+  actualYieldKg: number;
+  yieldAchievementPercent: number;
+  yieldPerM2: number;
+  harvestCount: number;
+  revenue: number;
+  totalCost: number;
+  profit: number;
+  canViewFinance?: boolean;
+  canEditFinance?: boolean;
+  costByActivity: Record<string, number>;
+}
+
+export interface FarmActivity {
+  id: number;
+  plantingSeasonId: number;
+  activityType: ActivityType;
+  performedAt: string;
+  material?: string | null;
+  quantity?: number | null;
+  unit?: string | null;
+  cost: number;
+  performedBy?: string | null;
+  notes?: string | null;
 }
 
 export interface HarvestRecord {
@@ -233,6 +273,7 @@ export interface HarvestRecord {
   qualityGrade: string;
   unitPrice?: number | null;
   harvestedBy?: string | null;
+  notes?: string | null;
   traceCode?: string | null;
 }
 
@@ -241,35 +282,6 @@ export interface TraceLink {
   code: string;
   publicUrl: string;
   qrImageUrl: string;
-}
-
-export interface ReportRow { harvestKg: number; revenue: number; cost: number; profit: number; }
-
-export interface ProductionReport {
-  title: string;
-  periodLabel: string;
-  totals: ReportRow & {
-    seasonCount: number;
-    harvestCount: number;
-    activityCount: number;
-    profitMarginPercent?: number | null;
-  };
-  byMonth: (ReportRow & { year: number; month: number })[];
-  byCrop: (ReportRow & { cropName: string })[];
-  bySeason: (ReportRow & { seasonId: number; seasonCode: string; cropName: string; zoneName: string; farmName: string; status: SeasonStatus })[];
-  costByActivity: { activityType: string; label: string; count: number; cost: number }[];
-}
-
-export interface AuditLog {
-  id: number;
-  userId?: number | null;
-  userName?: string | null;
-  action: 'Create' | 'Update' | 'Delete';
-  entityType: string;
-  entityId?: string | null;
-  changes?: string | null;
-  ipAddress?: string | null;
-  createdAt: string;
 }
 
 export interface FileItem {

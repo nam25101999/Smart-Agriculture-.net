@@ -52,6 +52,7 @@ public class AlertService(
     public async Task<Alert> CreateAsync(CreateAlertDto dto, CancellationToken ct = default)
     {
         var zone = await access.GetZoneAsync(dto.ZoneId, ct);
+        await access.EnsureCanOperateFarmAsync(zone.FarmId, ct);
         if (dto.IotDeviceId.HasValue && !await uow.IotDevices.AnyAsync(d => d.Id == dto.IotDeviceId && d.ZoneId == zone.Id, ct))
             throw new BadRequestException("Thiết bị không thuộc khu vực đã chọn");
 
@@ -75,6 +76,8 @@ public class AlertService(
     public async Task<Alert> ResolveAsync(int id, CancellationToken ct = default)
     {
         var alert = await GetByIdAsync(id, ct);
+        var farmId = await uow.Zones.QueryNoTracking().Where(z => z.Id == alert.ZoneId).Select(z => z.FarmId).FirstAsync(ct);
+        await access.EnsureCanOperateFarmAsync(farmId, ct);
         if (!alert.IsResolved)
         {
             alert.IsResolved = true;
@@ -87,9 +90,26 @@ public class AlertService(
 
     public async Task<int> ResolveManyAsync(int? zoneId, CancellationToken ct = default)
     {
+        if (zoneId.HasValue)
+        {
+            var zone = await access.GetZoneAsync(zoneId.Value, ct);
+            await access.EnsureCanOperateFarmAsync(zone.FarmId, ct);
+        }
         var query = Scoped().Where(a => !a.IsResolved);
         if (zoneId.HasValue) query = query.Where(a => a.ZoneId == zoneId);
         var alerts = await query.ToListAsync(ct);
+        if (!zoneId.HasValue && alerts.Count > 0 && !currentUser.CanAccessAllFarms)
+        {
+            var zoneFarmMap = await uow.Zones.QueryNoTracking()
+                .Where(z => alerts.Select(a => a.ZoneId).Distinct().Contains(z.Id))
+                .ToDictionaryAsync(z => z.Id, z => z.FarmId, ct);
+            var operableFarms = new HashSet<int>();
+            foreach (var fid in zoneFarmMap.Values.Distinct())
+            {
+                if (await access.GetFarmRoleAsync(fid, ct) >= FarmRole.Worker) operableFarms.Add(fid);
+            }
+            alerts = alerts.Where(a => operableFarms.Contains(zoneFarmMap[a.ZoneId])).ToList();
+        }
         var now = DateTime.UtcNow;
         foreach (var a in alerts)
         {
@@ -119,7 +139,10 @@ public class AlertService(
 
     public async Task DeleteAsync(int id, CancellationToken ct = default)
     {
-        uow.Alerts.Remove(await GetByIdAsync(id, ct));
+        var alert = await GetByIdAsync(id, ct);
+        var farmId = await uow.Zones.QueryNoTracking().Where(z => z.Id == alert.ZoneId).Select(z => z.FarmId).FirstAsync(ct);
+        await access.EnsureCanManageFarmAsync(farmId, ct);
+        uow.Alerts.Remove(alert);
         await uow.SaveChangesAsync(ct);
     }
 }

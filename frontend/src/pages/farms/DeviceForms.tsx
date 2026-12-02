@@ -4,13 +4,16 @@ import { IconCheck, IconCopy, IconKey } from '@tabler/icons-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../api/client';
 import type { Actuator, ActuatorType, DeviceCredentials, DeviceStatus, DeviceType, IotDevice, Zone } from '../../api/types';
-import { actuatorOptions, deviceStatusOptions, deviceTypeOptions } from '../../lib/format';
+import { useI18n } from '../../i18n/I18nContext';
+import { getLabels } from '../../lib/format';
 import { notifyError, notifySuccess } from '../../lib/notify';
 
 /** Thêm / sửa thiết bị IoT. Khi tạo mới trả về API key (chỉ hiển thị một lần) */
 export function DeviceForm({ zones, device, opened, onClose, onCreated }: {
   zones: Zone[]; device?: IotDevice; opened: boolean; onClose: () => void; onCreated: (c: DeviceCredentials) => void;
 }) {
+  const { lang, t } = useI18n();
+  const L = getLabels(lang);
   const qc = useQueryClient();
   const form = useForm({
     initialValues: {
@@ -20,9 +23,9 @@ export function DeviceForm({ zones, device, opened, onClose, onCreated }: {
       ipAddress: device?.ipAddress ?? '', firmwareVersion: device?.firmwareVersion ?? '',
     },
     validate: {
-      zoneId: (v) => (v ? null : 'Chọn khu vực'),
-      deviceCode: (v) => (device || /^[A-Za-z0-9_-]{3,50}$/.test(v.trim()) ? null : 'Mã 3–50 ký tự: chữ, số, - hoặc _'),
-      name: (v) => (v.trim() ? null : 'Nhập tên thiết bị'),
+      zoneId: (v) => (v ? null : t('devices.selectZone')),
+      deviceCode: (v) => (device || /^[A-Za-z0-9_-]{3,50}$/.test(v.trim()) ? null : t('devices.codeRule')),
+      name: (v) => (v.trim() ? null : t('devices.enterDeviceName')),
     },
   });
   const save = useMutation({
@@ -34,31 +37,31 @@ export function DeviceForm({ zones, device, opened, onClose, onCreated }: {
     onSuccess: (creds) => {
       void qc.invalidateQueries({ queryKey: ['devices'] });
       void qc.invalidateQueries({ queryKey: ['farm-summary'] });
-      if (creds) onCreated(creds); else notifySuccess('Đã lưu thiết bị');
+      if (creds) onCreated(creds); else notifySuccess(t('devices.savedMsg'));
       onClose();
     },
     onError: (e) => notifyError(e),
   });
   return (
-    <Modal opened={opened} onClose={onClose} title={device ? 'Sửa thiết bị' : 'Thêm thiết bị IoT'}>
+    <Modal opened={opened} onClose={onClose} title={device ? t('devices.edit') : t('devices.addModal')}>
       <form onSubmit={form.onSubmit((v) => save.mutate(v))}>
         <Stack>
-          <Select label="Khu vực" data={zones.map((z) => ({ value: String(z.id), label: z.name }))} {...form.getInputProps('zoneId')} />
+          <Select label={t('devices.colZone')} data={zones.map((z) => ({ value: String(z.id), label: z.name }))} {...form.getInputProps('zoneId')} />
           {!device && (
-            <TextInput label="Mã thiết bị" required placeholder="vd. ESP32-A1-01" description="Dùng trong firmware (X-Device-Code), không đổi được sau khi tạo"
+            <TextInput label={t('devices.code')} required placeholder={t('devices.codePlaceholder')} description={t('devices.codeDesc')}
               data-autofocus {...form.getInputProps('deviceCode')} />
           )}
-          <TextInput label="Tên hiển thị" required {...form.getInputProps('name')} />
-          <Select label="Loại thiết bị" data={deviceTypeOptions} {...form.getInputProps('deviceType')} />
-          {device && <Select label="Trạng thái" data={deviceStatusOptions} {...form.getInputProps('status')}
-            description="Đặt “Bảo trì” để tạm ngừng điều khiển tự động" />}
+          <TextInput label={t('devices.displayName')} required {...form.getInputProps('name')} />
+          <Select label={t('devices.colType')} data={L.deviceTypeOptions} {...form.getInputProps('deviceType')} />
+          {device && <Select label={t('devices.colStatus')} data={L.deviceStatusOptions} {...form.getInputProps('status')}
+            description={t('devices.maintenanceDesc')} />}
           <Group grow>
-            <TextInput label="Địa chỉ IP" placeholder="192.168.1.50" {...form.getInputProps('ipAddress')} />
-            <TextInput label="Phiên bản firmware" placeholder="1.0.0" {...form.getInputProps('firmwareVersion')} />
+            <TextInput label={t('devices.ipAddress')} placeholder="192.168.1.50" {...form.getInputProps('ipAddress')} />
+            <TextInput label={t('devices.firmware')} placeholder="1.0.0" {...form.getInputProps('firmwareVersion')} />
           </Group>
           <Group justify="flex-end" mt="sm">
-            <Button variant="default" onClick={onClose}>Hủy</Button>
-            <Button type="submit" loading={save.isPending}>{device ? 'Lưu' : 'Tạo thiết bị'}</Button>
+            <Button variant="default" onClick={onClose}>{t('common.cancel')}</Button>
+            <Button type="submit" loading={save.isPending}>{device ? t('common.save') : t('devices.createBtn')}</Button>
           </Group>
         </Stack>
       </form>
@@ -68,15 +71,16 @@ export function DeviceForm({ zones, device, opened, onClose, onCreated }: {
 
 /** Hiện API key một lần duy nhất sau khi tạo / cấp lại */
 export function CredentialsModal({ creds, onClose }: { creds: DeviceCredentials | null; onClose: () => void }) {
+  const { t } = useI18n();
   return (
-    <Modal opened={!!creds} onClose={onClose} title="Thông tin kết nối thiết bị" size="lg">
+    <Modal opened={!!creds} onClose={onClose} title={t('devices.credsTitle')} size="lg">
       {creds && (
         <Stack>
-          <Alert color="orange" icon={<IconKey size={18} />} title="Lưu lại API key ngay">
-            Khóa này chỉ hiển thị <b>một lần</b>. Nạp vào firmware của thiết bị; nếu làm mất, hãy cấp khóa mới.
+          <Alert color="orange" icon={<IconKey size={18} />} title={t('devices.saveKeyTitle')}>
+            {t('devices.saveKeyBody')}
           </Alert>
           <div>
-            <Text fz="sm" fw={500} mb={4}>Mã thiết bị (X-Device-Code)</Text>
+            <Text fz="sm" fw={500} mb={4}>{t('devices.code')} (X-Device-Code)</Text>
             <Code block>{creds.device.deviceCode}</Code>
           </div>
           <div>
@@ -85,13 +89,13 @@ export function CredentialsModal({ creds, onClose }: { creds: DeviceCredentials 
               <CopyButton value={creds.apiKey}>
                 {({ copied, copy }) => (
                   <Button size="compact-xs" variant="light" color={copied ? 'teal' : 'leaf'} onClick={copy}
-                    leftSection={copied ? <IconCheck size={14} /> : <IconCopy size={14} />}>{copied ? 'Đã chép' : 'Chép'}</Button>
+                    leftSection={copied ? <IconCheck size={14} /> : <IconCopy size={14} />}>{copied ? t('common.copied') : t('common.copy')}</Button>
                 )}
               </CopyButton>
             </Group>
             <Code block style={{ wordBreak: 'break-all' }}>{creds.apiKey}</Code>
           </div>
-          <Group justify="flex-end"><Button onClick={onClose}>Tôi đã lưu</Button></Group>
+          <Group justify="flex-end"><Button onClick={onClose}>{t('devices.savedKeyBtn')}</Button></Group>
         </Stack>
       )}
     </Modal>
@@ -101,6 +105,8 @@ export function CredentialsModal({ creds, onClose }: { creds: DeviceCredentials 
 export function ActuatorForm({ devices, actuator, opened, onClose }: {
   devices: IotDevice[]; actuator?: Actuator; opened: boolean; onClose: () => void;
 }) {
+  const { lang, t } = useI18n();
+  const L = getLabels(lang);
   const qc = useQueryClient();
   const controllers = devices.filter((d) => d.deviceType !== 'SensorStation');
   const form = useForm({
@@ -110,8 +116,8 @@ export function ActuatorForm({ devices, actuator, opened, onClose }: {
       channelPin: actuator?.channelPin ?? 1, description: actuator?.description ?? '',
     },
     validate: {
-      iotDeviceId: (v) => (v ? null : 'Chọn bộ điều khiển'),
-      name: (v) => (v.trim() ? null : 'Nhập tên'),
+      iotDeviceId: (v) => (v ? null : t('devices.selectController')),
+      name: (v) => (v.trim() ? null : t('devices.enterActuatorName')),
     },
   });
   const save = useMutation({
@@ -120,29 +126,29 @@ export function ActuatorForm({ devices, actuator, opened, onClose }: {
       return actuator ? api.put(`/api/actuators/${actuator.id}`, body) : api.post('/api/actuators', { ...body, iotDeviceId: Number(v.iotDeviceId) });
     },
     onSuccess: () => {
-      notifySuccess(actuator ? 'Đã lưu' : 'Đã thêm thiết bị chấp hành');
+      notifySuccess(actuator ? t('common.saved') : t('devices.actuatorAdded'));
       void qc.invalidateQueries({ queryKey: ['actuators'] });
       onClose();
     },
     onError: (e) => notifyError(e),
   });
   return (
-    <Modal opened={opened} onClose={onClose} title={actuator ? 'Sửa thiết bị chấp hành' : 'Thêm bơm / van / quạt…'}>
+    <Modal opened={opened} onClose={onClose} title={actuator ? t('devices.actuatorEdit') : t('devices.actuatorAdd')}>
       <form onSubmit={form.onSubmit((v) => save.mutate(v))}>
         <Stack>
           {!actuator && (
-            <Select label="Bộ điều khiển" data={controllers.map((d) => ({ value: String(d.id), label: `${d.name} (${d.deviceCode})` }))}
-              nothingFoundMessage="Chưa có bộ điều khiển – hãy thêm thiết bị loại “Bộ điều khiển” trước" {...form.getInputProps('iotDeviceId')} />
+            <Select label={t('devices.controller')} data={controllers.map((d) => ({ value: String(d.id), label: `${d.name} (${d.deviceCode})` }))}
+              nothingFoundMessage={t('devices.noController')} {...form.getInputProps('iotDeviceId')} />
           )}
-          <TextInput label="Tên" required placeholder="vd. Máy bơm tưới A1" data-autofocus {...form.getInputProps('name')} />
+          <TextInput label={t('zones.nameCol')} required placeholder={t('devices.actuatorPlaceholder')} data-autofocus {...form.getInputProps('name')} />
           <Group grow>
-            <Select label="Loại" data={actuatorOptions} {...form.getInputProps('actuatorType')} />
-            <NumberInput label="Kênh relay / GPIO" min={0} max={64} {...form.getInputProps('channelPin')} />
+            <Select label={t('zones.typeCol')} data={L.actuatorOptions} {...form.getInputProps('actuatorType')} />
+            <NumberInput label={t('devices.relayPin')} min={0} max={64} {...form.getInputProps('channelPin')} />
           </Group>
-          <Textarea label="Ghi chú" autosize minRows={2} {...form.getInputProps('description')} />
+          <Textarea label={t('common.notes')} autosize minRows={2} {...form.getInputProps('description')} />
           <Group justify="flex-end" mt="sm">
-            <Button variant="default" onClick={onClose}>Hủy</Button>
-            <Button type="submit" loading={save.isPending}>Lưu</Button>
+            <Button variant="default" onClick={onClose}>{t('common.cancel')}</Button>
+            <Button type="submit" loading={save.isPending}>{t('common.save')}</Button>
           </Group>
         </Stack>
       </form>

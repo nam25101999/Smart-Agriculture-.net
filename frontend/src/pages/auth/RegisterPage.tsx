@@ -5,23 +5,25 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { publicPost } from '../../api/client';
 import { useAuth } from '../../auth/AuthContext';
+import { useI18n } from '../../i18n/I18nContext';
 import { errorMessage } from '../../lib/notify';
 import AuthLayout from './AuthLayout';
 import { passwordRule } from './ResetPasswordPage';
 
 export default function RegisterPage() {
   const { login } = useAuth();
+  const { t } = useI18n();
   const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const form = useForm({
     initialValues: { fullName: '', email: '', phoneNumber: '', password: '', confirm: '' },
     validate: {
-      fullName: (v) => (v.trim() ? null : 'Nhập họ và tên'),
-      email: (v) => (/^\S+@\S+\.\S+$/.test(v.trim()) ? null : 'Email không hợp lệ'),
-      phoneNumber: (v) => (!v.trim() || /^[0-9+\s().-]{8,20}$/.test(v.trim()) ? null : 'Số điện thoại không hợp lệ'),
+      fullName: (v) => (v.trim() ? null : t('auth.enterFullName')),
+      email: (v) => (/^\S+@\S+\.\S+$/.test(v.trim()) ? null : t('auth.invalidEmail')),
+      phoneNumber: (v) => (!v.trim() || /^[0-9+\s().-]{8,20}$/.test(v.trim()) ? null : t('auth.invalidPhone')),
       password: passwordRule,
-      confirm: (v, values) => (v === values.password ? null : 'Mật khẩu nhập lại không khớp'),
+      confirm: (v, values) => (v === values.password ? null : t('auth.passwordMismatch')),
     },
   });
 
@@ -43,23 +45,23 @@ export default function RegisterPage() {
   }
 
   return (
-    <AuthLayout title="Tạo tài khoản" subtitle="Miễn phí. Tạo nông trại đầu tiên ngay sau khi đăng ký.">
+    <AuthLayout title={t('auth.registerTitle')} subtitle={t('auth.registerSubtitle')}>
       <form onSubmit={form.onSubmit(submit)}>
         <Stack>
-          <TextInput label="Họ và tên" placeholder="Nguyễn Văn A" autoComplete="name" leftSection={<IconUser size={16} />}
+          <TextInput label={t('auth.fullName')} placeholder={t('auth.fullNamePlaceholder')} autoComplete="name" leftSection={<IconUser size={16} />}
             autoFocus {...form.getInputProps('fullName')} />
-          <TextInput label="Email" placeholder="ban@nongtrai.vn" autoComplete="email" leftSection={<IconMail size={16} />}
+          <TextInput label={t('auth.email')} placeholder={t('auth.emailPlaceholder')} autoComplete="email" leftSection={<IconMail size={16} />}
             {...form.getInputProps('email')} />
-          <TextInput label="Số điện thoại" description="Không bắt buộc" autoComplete="tel" leftSection={<IconPhone size={16} />}
+          <TextInput label={t('auth.phone')} description={t('auth.optional')} autoComplete="tel" leftSection={<IconPhone size={16} />}
             {...form.getInputProps('phoneNumber')} />
-          <PasswordInput label="Mật khẩu" description="Ít nhất 8 ký tự, gồm cả chữ và số" autoComplete="new-password"
+          <PasswordInput label={t('auth.password')} description={t('auth.passwordHint')} autoComplete="new-password"
             leftSection={<IconLock size={16} />} {...form.getInputProps('password')} />
-          <PasswordInput label="Nhập lại mật khẩu" autoComplete="new-password" leftSection={<IconLock size={16} />}
+          <PasswordInput label={t('auth.confirmPassword')} autoComplete="new-password" leftSection={<IconLock size={16} />}
             {...form.getInputProps('confirm')} />
           {error && <Alert color="red" variant="light" icon={<IconAlertTriangle size={18} />}>{error}</Alert>}
-          <Button type="submit" size="md" loading={busy} fullWidth>Đăng ký</Button>
+          <Button type="submit" size="md" loading={busy} fullWidth>{t('auth.registerBtn')}</Button>
           <Text ta="center" fz="sm" c="dimmed">
-            Đã có tài khoản? <Anchor component={Link} to="/login" fz="sm">Đăng nhập</Anchor>
+            {t('auth.hasAccount')} <Anchor component={Link} to="/login" fz="sm">{t('auth.loginBtn')}</Anchor>
           </Text>
         </Stack>
       </form>

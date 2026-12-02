@@ -60,5 +60,8 @@ public class User
     public ICollection<Farm> Farms { get; set; } = new List<Farm>();
 
     [JsonIgnore]
+    public ICollection<FarmMember> FarmMemberships { get; set; } = new List<FarmMember>();
+
+    [JsonIgnore]
     public ICollection<RefreshToken> RefreshTokens { get; set; } = new List<RefreshToken>();
 }

@@ -4,7 +4,8 @@ import { useForm } from '@mantine/form';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../api/client';
 import type { IrrigationSchedule } from '../../api/types';
-import { weekdayOptions } from '../../lib/format';
+import { useI18n } from '../../i18n/I18nContext';
+import { getLabels } from '../../lib/format';
 import { notifyError, notifySuccess } from '../../lib/notify';
 
 const num = (v: number | '') => (v === '' ? null : v);
@@ -12,21 +13,23 @@ const num = (v: number | '') => (v === '' ? null : v);
 export function ScheduleForm({ zoneId, isOpenField, schedule, opened, onClose }: {
   zoneId: number; isOpenField: boolean; schedule?: IrrigationSchedule; opened: boolean; onClose: () => void;
 }) {
+  const { lang, t } = useI18n();
+  const L = getLabels(lang);
   const qc = useQueryClient();
   const form = useForm({
     initialValues: {
       title: schedule?.title ?? '', startTime: schedule?.startTime.slice(0, 5) ?? '06:00',
       durationMinutes: schedule?.durationMinutes ?? 20, waterVolumeLiters: schedule?.waterVolumeLiters ?? ('' as number | ''),
-      days: schedule?.daysOfWeek.split(',').map((d) => d.trim()) ?? weekdayOptions.map((w) => w.value),
+      days: schedule?.daysOfWeek.split(',').map((d) => d.trim()) ?? L.weekdayOptions.map((w) => w.value),
       skipIfSoilMoistureAbove: schedule?.skipIfSoilMoistureAbove ?? ('' as number | ''),
       skipIfRainMm: schedule?.skipIfRainMm ?? ('' as number | ''),
       isAutomated: schedule?.isAutomated ?? true, isEnabled: schedule?.isEnabled ?? true,
     },
     validate: {
-      title: (v) => (v.trim() ? null : 'Nhập tên lịch'),
-      startTime: (v) => (/^\d{2}:\d{2}$/.test(v) ? null : 'Giờ không hợp lệ'),
-      durationMinutes: (v) => (v >= 1 && v <= 1440 ? null : '1 – 1440 phút'),
-      days: (v) => (v.length ? null : 'Chọn ít nhất 1 ngày'),
+      title: (v) => (v.trim() ? null : t('schedules.enterTitle')),
+      startTime: (v) => (/^\d{2}:\d{2}$/.test(v) ? null : t('schedules.invalidTime')),
+      durationMinutes: (v) => (v >= 1 && v <= 1440 ? null : t('schedules.durationRule')),
+      days: (v) => (v.length ? null : t('schedules.selectDay')),
     },
   });
   const save = useMutation({
@@ -40,37 +43,39 @@ export function ScheduleForm({ zoneId, isOpenField, schedule, opened, onClose }:
       };
       return schedule ? api.put(`/api/irrigation-schedules/${schedule.id}`, body) : api.post('/api/irrigation-schedules', body);
     },
-    onSuccess: () => { notifySuccess('Đã lưu lịch tưới'); void qc.invalidateQueries({ queryKey: ['schedules', zoneId] }); onClose(); },
+    onSuccess: () => { notifySuccess(t('zones.scheduleSavedMsg')); void qc.invalidateQueries({ queryKey: ['schedules', zoneId] }); onClose(); },
     onError: (e) => notifyError(e),
   });
   return (
-    <Modal opened={opened} onClose={onClose} title={schedule ? 'Sửa lịch tưới' : 'Thêm lịch tưới'} size="lg">
+    <Modal opened={opened} onClose={onClose} title={schedule ? t('zones.editSchedule') : t('zones.addSchedule')} size="lg">
       <form onSubmit={form.onSubmit((v) => save.mutate(v))}>
         <Stack>
-          <TextInput label="Tên lịch" required placeholder="vd. Tưới sáng" data-autofocus {...form.getInputProps('title')} />
+          <TextInput label={t('schedules.title')} required placeholder={t('schedules.titlePlaceholder')} data-autofocus {...form.getInputProps('title')} />
           <SimpleGrid cols={{ base: 1, xs: 3 }}>
-            <TimeInput label="Giờ bắt đầu" required {...form.getInputProps('startTime')} />
-            <NumberInput label="Thời gian (phút)" required min={1} max={1440} {...form.getInputProps('durationMinutes')} />
-            <NumberInput label="Lượng nước (lít)" min={0} thousandSeparator="." decimalSeparator="," {...form.getInputProps('waterVolumeLiters')} />
+            <TimeInput label={t('schedules.startTime')} required {...form.getInputProps('startTime')} />
+            <NumberInput label={t('schedules.duration')} required min={1} max={1440} {...form.getInputProps('durationMinutes')} />
+            <NumberInput label={t('schedules.waterVolume')} min={0}
+              thousandSeparator={lang === 'en' ? ',' : '.'} decimalSeparator={lang === 'en' ? '.' : ','}
+              {...form.getInputProps('waterVolumeLiters')} />
           </SimpleGrid>
-          <Input.Wrapper label="Lặp lại vào" error={form.errors.days}>
+          <Input.Wrapper label={t('schedules.repeatOn')} error={form.errors.days}>
             <Chip.Group multiple value={form.values.days} onChange={(v) => form.setFieldValue('days', v)}>
-              <Group gap={6} mt={6}>{weekdayOptions.map((w) => <Chip key={w.value} value={w.value} size="sm">{w.label}</Chip>)}</Group>
+              <Group gap={6} mt={6}>{L.weekdayOptions.map((w) => <Chip key={w.value} value={w.value} size="sm">{w.label}</Chip>)}</Group>
             </Chip.Group>
           </Input.Wrapper>
           <SimpleGrid cols={{ base: 1, xs: 2 }}>
-            <NumberInput label="Bỏ qua nếu độ ẩm đất ≥ (%)" min={0} max={100} placeholder="Không áp dụng"
-              description="Tưới thông minh theo cảm biến" {...form.getInputProps('skipIfSoilMoistureAbove')} />
-            <NumberInput label="Hoãn nếu mưa ≥ (mm)" min={0} max={500} placeholder="Không áp dụng" disabled={!isOpenField}
-              description={isOpenField ? 'Mưa 3 giờ qua + dự báo 6 giờ tới' : 'Chỉ áp dụng cho khu vực ngoài trời'} {...form.getInputProps('skipIfRainMm')} />
+            <NumberInput label={t('schedules.skipSoil')} min={0} max={100} placeholder={t('schedules.notApplied')}
+              description={t('schedules.skipSoilDesc')} {...form.getInputProps('skipIfSoilMoistureAbove')} />
+            <NumberInput label={t('schedules.skipRain')} min={0} max={500} placeholder={t('schedules.notApplied')} disabled={!isOpenField}
+              description={isOpenField ? t('schedules.skipRainDesc') : t('schedules.openFieldOnly')} {...form.getInputProps('skipIfRainMm')} />
           </SimpleGrid>
           <Group>
-            <Switch label="Tự động chạy theo lịch" {...form.getInputProps('isAutomated', { type: 'checkbox' })} />
-            {schedule && <Switch label="Đang bật" {...form.getInputProps('isEnabled', { type: 'checkbox' })} />}
+            <Switch label={t('schedules.autoRun')} {...form.getInputProps('isAutomated', { type: 'checkbox' })} />
+            {schedule && <Switch label={t('common.enabled')} {...form.getInputProps('isEnabled', { type: 'checkbox' })} />}
           </Group>
           <Group justify="flex-end" mt="sm">
-            <Button variant="default" onClick={onClose}>Hủy</Button>
-            <Button type="submit" loading={save.isPending}>Lưu</Button>
+            <Button variant="default" onClick={onClose}>{t('common.cancel')}</Button>
+            <Button type="submit" loading={save.isPending}>{t('common.save')}</Button>
           </Group>
         </Stack>
       </form>

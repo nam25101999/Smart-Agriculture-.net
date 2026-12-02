@@ -3,21 +3,32 @@ import { useQuery } from '@tanstack/react-query';
 import { View } from 'react-native';
 import { api } from '../api/client';
 import type { Farm, FarmSummary, Paged, Weather } from '../api/types';
-import { Badge, Card, Empty, ErrorText, Loading, Row, Screen, Stat, StatGrid, T } from '../components/ui';
+import { useAuth } from '../auth/AuthContext';
+import { Badge, Button, Card, Empty, ErrorText, Loading, Row, Screen, Stat, StatGrid, T } from '../components/ui';
+import { useI18n } from '../i18n';
 import type { FarmStackParams } from '../navigation';
-import { fmtNumber, metricLabel, timeAgo } from '../utils/format';
+import { fmtNumber, getLabels, timeAgo } from '../utils/format';
+
+const farmRoleTone = (r?: string | null) => (r === 'Owner' ? 'good' : r === 'Worker' ? 'info' : 'neutral');
 
 export function FarmsScreen({ navigation }: NativeStackScreenProps<FarmStackParams, 'Farms'>) {
+  const { lang, t } = useI18n();
+  const L = getLabels(lang);
   const q = useQuery({ queryKey: ['farms'], queryFn: () => api.get<Paged<Farm>>('/api/farms', { pageSize: 200 }) });
   if (q.isPending) return <Loading />;
   return (
     <Screen refreshing={q.isRefetching} onRefresh={() => void q.refetch()}>
-      {q.isError ? <ErrorText error={q.error} /> : q.data.items.length === 0 ? <Empty>Chưa có nông trại</Empty> : (
+      {q.isError ? <ErrorText error={q.error} /> : q.data.items.length === 0 ? <Empty>{t('farms.empty')}</Empty> : (
         <Card>
           {q.data.items.map((f, i) => (
             <Row key={f.id} last={i === q.data.items.length - 1} onPress={() => navigation.navigate('FarmDetail', { id: f.id, name: f.name })}>
-              <View style={{ flex: 1 }}>
-                <T bold>{f.name}</T>
+              <View style={{ flex: 1, gap: 4 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <T bold>{f.name}</T>
+                  {f.myRole && f.myRole !== 'Owner' && (
+                    <Badge tone={farmRoleTone(f.myRole)}>{L.farmRoleLabel[f.myRole] ?? f.myRole}</Badge>
+                  )}
+                </View>
                 <T muted small>{f.location} · {fmtNumber(f.areaM2)} m²</T>
               </View>
               <T muted style={{ fontSize: 20 }}>›</T>
@@ -31,6 +42,9 @@ export function FarmsScreen({ navigation }: NativeStackScreenProps<FarmStackPara
 
 export function FarmDetailScreen({ route, navigation }: NativeStackScreenProps<FarmStackParams, 'FarmDetail'>) {
   const { id } = route.params;
+  const { canManage } = useAuth();
+  const { lang, t } = useI18n();
+  const L = getLabels(lang);
   const farm = useQuery({ queryKey: ['farm', id], queryFn: () => api.get<Farm>(`/api/farms/${id}`) });
   const summary = useQuery({ queryKey: ['farm-summary', id], queryFn: () => api.get<FarmSummary>(`/api/farms/${id}/summary`) });
   const hasCoords = farm.data?.latitude != null && farm.data?.longitude != null;
@@ -40,19 +54,42 @@ export function FarmDetailScreen({ route, navigation }: NativeStackScreenProps<F
   });
 
   if (summary.isPending) return <Loading />;
-  const refresh = () => { void summary.refetch(); void weather.refetch(); };
+  const refresh = () => { void farm.refetch(); void summary.refetch(); void weather.refetch(); };
+  const isOwner = canManage || farm.data?.myRole === 'Owner';
+
   return (
     <Screen refreshing={summary.isRefetching} onRefresh={refresh}>
       {summary.isError ? <ErrorText error={summary.error} /> : (
         <>
-          {farm.data?.location ? <T muted small>📍 {farm.data.location}</T> : null}
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <View style={{ flex: 1 }}>
+              {farm.data?.location ? <T muted small>📍 {farm.data.location}</T> : null}
+            </View>
+            <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
+              {farm.data?.myRole && farm.data.myRole !== 'Owner' && (
+                <Badge tone={farmRoleTone(farm.data.myRole)}>{L.farmRoleLabel[farm.data.myRole]}</Badge>
+              )}
+              <Button
+                small
+                title={`👥 ${t('farms.membersBtn')}`}
+                onPress={() => navigation.navigate('FarmMembers', { farmId: id, farmName: farm.data?.name ?? route.params.name, canManageFarm: isOwner })}
+              />
+            </View>
+          </View>
+
           <StatGrid>
-            <Stat label="Thiết bị online" value={`${summary.data.onlineDeviceCount}/${summary.data.deviceCount}`} tone={summary.data.onlineDeviceCount < summary.data.deviceCount ? 'warn' : 'good'} />
-            <Stat label="Cảnh báo" value={summary.data.unresolvedAlertCount} tone={summary.data.unresolvedAlertCount ? 'warn' : 'good'} />
+            <Stat label={t('dash.online')} value={`${summary.data.onlineDeviceCount}/${summary.data.deviceCount}`}
+              tone={summary.data.onlineDeviceCount < summary.data.deviceCount ? 'warn' : 'good'} />
+            <Stat label={t('dash.alerts')} value={summary.data.unresolvedAlertCount}
+              tone={summary.data.unresolvedAlertCount ? 'warn' : 'good'} />
+            <Stat label={t('farms.harvest')} value={`${fmtNumber(summary.data.totalHarvestKg, 1)} kg`}
+              hint={summary.data.canViewFinance === false ? t('common.ownerOnly') : undefined} />
+            <Stat label={t('farms.revenue')}
+              value={summary.data.canViewFinance === false ? t('common.hidden') : `${fmtNumber(summary.data.totalRevenue)} ₫`} />
           </StatGrid>
 
-          <Card title="Thời tiết" right={weather.data ? <T muted small>Mưa 24h: {fmtNumber(weather.data.rainNext24hMm, 1)} mm</T> : undefined}>
-            {!hasCoords ? <T muted small>Nông trại chưa có tọa độ – thêm trên web để xem dự báo.</T>
+          <Card title={t('farms.weather')} right={weather.data ? <T muted small>{t('farms.rain24h', { v: fmtNumber(weather.data.rainNext24hMm, 1) })}</T> : undefined}>
+            {!hasCoords ? <T muted small>{t('farms.noCoords')}</T>
               : weather.isPending ? <Loading /> : weather.isError ? <ErrorText error={weather.error} /> : (
                 <View style={{ gap: 8 }}>
                   {weather.data.current && (
@@ -60,13 +97,13 @@ export function FarmDetailScreen({ route, navigation }: NativeStackScreenProps<F
                       <T style={{ fontSize: 40, fontWeight: '700' }}>{fmtNumber(weather.data.current.temperatureC)}°</T>
                       <View>
                         <T bold>{weather.data.current.description}</T>
-                        <T muted small>Độ ẩm {fmtNumber(weather.data.current.humidityPercent)}%</T>
+                        <T muted small>{t('farms.humidity', { v: fmtNumber(weather.data.current.humidityPercent) })}</T>
                       </View>
                     </View>
                   )}
                   {weather.data.daily.slice(0, 5).map((d) => (
                     <View key={d.date} style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                      <T small style={{ width: 70 }}>{new Date(`${d.date}T00:00`).toLocaleDateString('vi-VN', { weekday: 'short', day: 'numeric' })}</T>
+                      <T small style={{ width: 70 }}>{new Date(`${d.date}T00:00`).toLocaleDateString(lang === 'en' ? 'en-US' : 'vi-VN', { weekday: 'short', day: 'numeric' })}</T>
                       <T small muted style={{ flex: 1 }}>{d.description}</T>
                       <T small>{fmtNumber(d.temperatureMinC)}–{fmtNumber(d.temperatureMaxC)}°  💧{fmtNumber(d.precipitationMm, 1)}</T>
                     </View>
@@ -75,19 +112,19 @@ export function FarmDetailScreen({ route, navigation }: NativeStackScreenProps<F
               )}
           </Card>
 
-          <Card title="Khu vực canh tác">
-            {summary.data.zones.length === 0 ? <Empty>Chưa có khu vực</Empty> : summary.data.zones.map((z, i) => (
+          <Card title={t('farms.zones')}>
+            {summary.data.zones.length === 0 ? <Empty>{t('farms.noZones')}</Empty> : summary.data.zones.map((z, i) => (
               <Row key={z.zoneId} last={i === summary.data.zones.length - 1} onPress={() => navigation.navigate('Zone', { id: z.zoneId, name: z.zoneName })}>
                 <View style={{ flex: 1, gap: 4 }}>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                     <T bold>{z.zoneName}</T>
-                    {z.unresolvedAlerts > 0 && <Badge tone="warn">{`${z.unresolvedAlerts} cảnh báo`}</Badge>}
+                    {z.unresolvedAlerts > 0 && <Badge tone="warn">{t('farms.alertsCount', { n: z.unresolvedAlerts })}</Badge>}
                   </View>
-                  <T muted small>{z.currentCrop ? `🌱 ${z.currentCrop}` : 'Chưa trồng'}{z.latestReading ? ` · ${timeAgo(z.latestReading.recordedAt)}` : ''}</T>
+                  <T muted small>{z.currentCrop ? `🌱 ${z.currentCrop}` : t('farms.notPlanted')}{z.latestReading ? ` · ${timeAgo(z.latestReading.recordedAt)}` : ''}</T>
                   <View style={{ flexDirection: 'row', gap: 12, flexWrap: 'wrap' }}>
                     {z.metrics.filter((m) => ['Temperature', 'Humidity', 'SoilMoisture'].includes(m.metric)).map((m) => (
                       <T key={m.metric} small style={{ fontWeight: m.status === 'High' || m.status === 'Low' ? '700' : '400' }}>
-                        {metricLabel[m.metric]?.label}: {fmtNumber(m.value, 1)}{metricLabel[m.metric]?.unit}{m.status === 'High' ? ' ↑' : m.status === 'Low' ? ' ↓' : ''}
+                        {L.metricLabel[m.metric]?.label}: {fmtNumber(m.value, 1)}{L.metricLabel[m.metric]?.unit}{m.status === 'High' ? ' ↑' : m.status === 'Low' ? ' ↓' : ''}
                       </T>
                     ))}
                   </View>

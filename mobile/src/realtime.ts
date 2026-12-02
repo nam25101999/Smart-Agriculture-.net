@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Alert as RNAlert } from 'react-native';
 import { getBaseUrl, getSession } from './api/client';
 import type { Alert, User } from './api/types';
+import { getFormatLang } from './utils/format';
 
 export type RealtimeStatus = 'connecting' | 'connected' | 'disconnected';
 
@@ -27,7 +28,10 @@ export function useRealtime(user: User | null): RealtimeStatus {
     conn.on('irrigationStarted', () => refresh('actuators', 'overview'));
     conn.on('alertCreated', (a: Alert) => {
       refresh('alerts', 'overview', 'farm-summary', 'zone-conditions');
-      if (a?.severity === 'Critical') RNAlert.alert('⚠️ Cảnh báo khẩn cấp', `${a.title}\n${a.message}`);
+      if (a?.severity === 'Critical') {
+        const title = getFormatLang() === 'en' ? '⚠️ Critical Alert' : '⚠️ Cảnh báo khẩn cấp';
+        RNAlert.alert(title, `${a.title}\n${a.message}`);
+      }
     });
     conn.onreconnecting(() => setStatus('connecting'));
     conn.onreconnected(() => setStatus('connected'));

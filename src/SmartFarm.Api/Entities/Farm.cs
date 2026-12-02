@@ -40,6 +40,13 @@ public class Farm
     [JsonIgnore]
     public ICollection<Zone> Zones { get; set; } = new List<Zone>();
 
+    [JsonIgnore]
+    public ICollection<FarmMember> Members { get; set; } = new List<FarmMember>();
+
+    /// <summary>Vai trò của người dùng hiện tại đối với nông trại này (không lưu CSDL)</summary>
+    [NotMapped]
+    public FarmRole? MyRole { get; set; }
+
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
     public DateTime? UpdatedAt { get; set; }

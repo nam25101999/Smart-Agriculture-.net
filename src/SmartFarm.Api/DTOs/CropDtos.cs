@@ -140,6 +140,8 @@ public class SeasonSummaryDto
     public decimal Revenue { get; set; }
     public decimal TotalCost { get; set; }
     public decimal Profit { get; set; }
+    public bool CanViewFinance { get; set; } = true;
+    public bool CanEditFinance { get; set; } = true;
     public Dictionary<string, decimal> CostByActivity { get; set; } = [];
 }
 
