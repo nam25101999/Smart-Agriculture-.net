@@ -26,7 +26,9 @@ public class PasswordResetToken
 public enum NotificationChannel
 {
     Email = 1,
-    Telegram = 2
+    Telegram = 2,
+    /// <summary>Thông báo đẩy lên điện thoại (Expo Push)</summary>
+    Push = 3
 }
 
 /// <summary>Nhật ký gửi thông báo (phục vụ kiểm tra khi người dùng báo không nhận được)</summary>

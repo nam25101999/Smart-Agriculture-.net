@@ -51,6 +51,8 @@ public static class ServiceRegistration
         services.AddScoped<INotificationDispatcher, NotificationDispatcher>();
         services.AddScoped<IEmailSender, SmtpEmailSender>();
         services.AddHttpClient<ITelegramSender, TelegramSender>(c => c.Timeout = TimeSpan.FromSeconds(15));
+        services.AddHttpClient<IPushSender, ExpoPushSender>(c => c.Timeout = TimeSpan.FromSeconds(15));
+        services.AddScoped<IPushDeviceService, PushDeviceService>();
         return services;
     }
 }

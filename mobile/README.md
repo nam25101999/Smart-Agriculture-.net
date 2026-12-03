@@ -39,6 +39,24 @@ eas build -p android --profile preview      # ra file .apk cài thẳng lên And
 ```
 Bản phát hành chính thức nên dùng `https` (Android chặn `http` ở bản build release).
 
+## Thông báo trên thanh thông báo điện thoại
+
+Khi số đo vượt ngưỡng (máy chủ tạo cảnh báo), điện thoại hiện thông báo. Bấm vào thông báo thì mở tab **Cảnh báo**. Trạng thái xem ở tab **Tài khoản → Thông báo**.
+
+| Cách chạy app | Khi app đang mở / chạy nền | Khi app đã đóng hẳn |
+|---|---|---|
+| Expo Go, hoặc chưa có `projectId` EAS | Có (thông báo cục bộ) | Không (Expo Go Android không còn nhận thông báo đẩy từ SDK 53) |
+| Bản build có `projectId` EAS (Android / iPhone) | Có | Có (thông báo đẩy qua Expo Push) |
+
+Muốn nhận cả khi đã đóng app trên Android, build bản cài đặt bằng EAS:
+1. `eas init` để thêm `extra.eas.projectId` vào `app.json`.
+2. Cấu hình khoá Firebase Cloud Messaging (FCM V1) cho Android bằng `eas credentials` (iOS: EAS tự tạo khoá APNs khi build).
+3. `eas build -p android --profile preview`, cài file `.apk`, đăng nhập và cho phép thông báo.
+
+Máy chủ gửi tới `https://exp.host` nên cần ra được Internet. Mỗi người chỉ nhận cảnh báo từ mức đã chọn trong hồ sơ (Cảnh báo / Khẩn cấp). Kiểm tra nhanh: trang **Hồ sơ** trên web → **Gửi thử thông báo**. Kết quả có dòng "Điện thoại (n máy): đã gửi".
+
+Cấu hình máy chủ (`appsettings.json`, mục `ExpoPush`): `Enabled` để bật/tắt; `AccessToken` chỉ cần khi bật "Enhanced push security" trên tài khoản Expo.
+
 ## Ghi chú cho lập trình viên
 
 - `src/api/types.ts` và `src/utils/format.ts` là bản sao từ `frontend/src/` – khi API thay đổi, sửa ở cả hai nơi.

@@ -31,6 +31,7 @@ builder.Services.Configure<SmartFarmOptions>(config.GetSection(SmartFarmOptions.
 builder.Services.Configure<SecurityOptions>(config.GetSection(SecurityOptions.SectionName));
 builder.Services.Configure<SmtpOptions>(config.GetSection(SmtpOptions.SectionName));
 builder.Services.Configure<TelegramOptions>(config.GetSection(TelegramOptions.SectionName));
+builder.Services.Configure<ExpoPushOptions>(config.GetSection(ExpoPushOptions.SectionName));
 builder.Services.Configure<UploadOptions>(config.GetSection(UploadOptions.SectionName));
 builder.Services.Configure<WeatherOptions>(config.GetSection(WeatherOptions.SectionName));
 builder.Services.Configure<TraceabilityOptions>(config.GetSection(TraceabilityOptions.SectionName));

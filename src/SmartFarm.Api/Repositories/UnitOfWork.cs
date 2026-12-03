@@ -23,6 +23,7 @@ public class UnitOfWork(AppDbContext context) : IUnitOfWork
     public IRepository<RefreshToken> RefreshTokens => Repo<RefreshToken>();
     public IRepository<PasswordResetToken> PasswordResetTokens => Repo<PasswordResetToken>();
     public IRepository<NotificationLog> NotificationLogs => Repo<NotificationLog>();
+    public IRepository<PushDevice> PushDevices => Repo<PushDevice>();
     public IRepository<FarmMember> FarmMembers => Repo<FarmMember>();
     public IRepository<Zone> Zones => Repo<Zone>();
     public IRepository<Crop> Crops => Repo<Crop>();

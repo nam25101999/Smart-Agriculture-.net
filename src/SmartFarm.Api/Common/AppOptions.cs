@@ -47,6 +47,16 @@ public class TelegramOptions
     public bool Enabled => !string.IsNullOrWhiteSpace(BotToken);
 }
 
+/// <summary>Thông báo đẩy lên điện thoại qua dịch vụ Expo Push ("ExpoPush")</summary>
+public class ExpoPushOptions
+{
+    public const string SectionName = "ExpoPush";
+    public bool Enabled { get; set; } = true;
+    public string SendUrl { get; set; } = "https://exp.host/--/api/v2/push/send";
+    /// <summary>Không bắt buộc: chỉ cần khi bật "Enhanced push security" trên tài khoản Expo</summary>
+    public string? AccessToken { get; set; }
+}
+
 /// <summary>Tải file lên ("Uploads")</summary>
 public class UploadOptions
 {

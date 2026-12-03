@@ -84,6 +84,24 @@ public class AuthController(IAuthService auth) : ControllerBase
         CancellationToken ct) =>
         Ok(await dispatcher.SendTestAsync(currentUser.RequireUserId(), ct));
 
+    /// <summary>Đăng ký điện thoại nhận thông báo đẩy (gọi lại mỗi lần mở app là được)</summary>
+    [HttpPost("me/push-tokens")]
+    public async Task<IActionResult> RegisterPushToken(PushTokenDto dto,
+        [FromServices] IPushDeviceService pushDevices, CancellationToken ct)
+    {
+        await pushDevices.RegisterAsync(dto, ct);
+        return NoContent();
+    }
+
+    /// <summary>Huỷ nhận thông báo đẩy trên điện thoại này (gọi trước khi đăng xuất)</summary>
+    [HttpPost("me/push-tokens/remove")]
+    public async Task<IActionResult> RemovePushToken(PushTokenDto dto,
+        [FromServices] IPushDeviceService pushDevices, CancellationToken ct)
+    {
+        await pushDevices.UnregisterAsync(dto.Token, ct);
+        return NoContent();
+    }
+
     /// <summary>Đổi mật khẩu (đăng xuất mọi phiên khác)</summary>
     [HttpPost("change-password")]
     public async Task<IActionResult> ChangePassword(ChangePasswordDto dto, CancellationToken ct)

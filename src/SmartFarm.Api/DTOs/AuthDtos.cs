@@ -152,3 +152,18 @@ public class NotificationSettingsDto
 
     public Entities.AlertSeverity NotifyMinSeverity { get; set; } = Entities.AlertSeverity.Warning;
 }
+
+/// <summary>Mã nhận thông báo đẩy của điện thoại (Expo push token)</summary>
+public class PushTokenDto
+{
+    [Required(ErrorMessage = "Thiếu mã thông báo đẩy")]
+    [MaxLength(200)]
+    public string Token { get; set; } = string.Empty;
+
+    [MaxLength(20)]
+    [RegularExpression("^(android|ios|web)$", ErrorMessage = "Nền tảng phải là android, ios hoặc web")]
+    public string? Platform { get; set; }
+
+    [MaxLength(100)]
+    public string? DeviceName { get; set; }
+}

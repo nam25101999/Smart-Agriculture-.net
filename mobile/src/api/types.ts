@@ -25,6 +25,7 @@ export interface User {
   phoneNumber?: string | null;
   role: Role;
   isActive: boolean;
+  notifyMinSeverity?: AlertSeverity;
 }
 
 export interface LoginResponse {

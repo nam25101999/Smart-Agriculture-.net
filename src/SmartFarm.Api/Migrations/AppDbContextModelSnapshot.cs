@@ -823,6 +823,46 @@ namespace SmartFarm.Api.Migrations
                     b.ToTable("PlantingSeasons");
                 });
 
+            modelBuilder.Entity("SmartFarm.Api.Entities.PushDevice", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DeviceName")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime>("LastSeenAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Platform")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Token")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Token")
+                        .IsUnique();
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("PushDevices");
+                });
+
             modelBuilder.Entity("SmartFarm.Api.Entities.RefreshToken", b =>
                 {
                     b.Property<int>("Id")
@@ -1198,6 +1238,17 @@ namespace SmartFarm.Api.Migrations
                     b.Navigation("Zone");
                 });
 
+            modelBuilder.Entity("SmartFarm.Api.Entities.PushDevice", b =>
+                {
+                    b.HasOne("SmartFarm.Api.Entities.User", "User")
+                        .WithMany("PushDevices")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("SmartFarm.Api.Entities.RefreshToken", b =>
                 {
                     b.HasOne("SmartFarm.Api.Entities.User", "User")
@@ -1268,6 +1319,8 @@ namespace SmartFarm.Api.Migrations
                     b.Navigation("FarmMemberships");
 
                     b.Navigation("Farms");
+
+                    b.Navigation("PushDevices");
 
                     b.Navigation("RefreshTokens");
                 });
