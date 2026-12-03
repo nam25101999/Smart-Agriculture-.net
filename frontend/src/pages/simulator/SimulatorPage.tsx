@@ -1,15 +1,16 @@
 import {
   Alert, Badge, Button, Card, Grid, Group, Indicator, PasswordInput, ScrollArea, SegmentedControl, Select, SimpleGrid,
-  Slider, Stack, Table, Text, ThemeIcon, Tooltip,
+  Slider, Stack, Table, Tabs, Text, ThemeIcon, Tooltip,
 } from '@mantine/core';
 import {
   IconAlertTriangle, IconBolt, IconCloudStorm, IconDroplet, IconInfoCircle, IconKey, IconPlayerPlay, IconPlayerStop,
-  IconRefresh, IconSun, IconTemperature, IconWifi,
+  IconCpu, IconRefresh, IconSun, IconTemperature, IconWifi, IconWorld,
 } from '@tabler/icons-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import dayjs from 'dayjs';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
+import WokwiGuide from './WokwiGuide';
 import { api } from '../../api/client';
 import type { Actuator, ActuatorType, DeviceCredentials, Paged } from '../../api/types';
 import { confirmAction, EmptyState, PageHeader } from '../../components/ui';
@@ -94,6 +95,8 @@ export default function SimulatorPage() {
   const qc = useQueryClient();
   const devices = useDevices({});
   const zones = useZones();
+  const [search, setSearch] = useSearchParams();
+  const tab = search.get('tab') === 'wokwi' ? 'wokwi' : 'web';
   const [deviceId, setDeviceId] = useState<string | null>(null);
   const device = devices.data?.items.find((d) => String(d.id) === deviceId);
   const [apiKey, setApiKey] = useState('');
@@ -212,12 +215,22 @@ export default function SimulatorPage() {
   return (
     <>
       <PageHeader title={t('sim.title')} description={t('sim.subtitle')} />
-      <Alert variant="light" color="blue" icon={<IconInfoCircle size={18} />} mb="lg">{t('sim.howTo')}</Alert>
 
       {devices.data && devices.data.items.length === 0 ? (
         <EmptyState title={t('sim.noDevices')} description={t('sim.noDevicesHint')}
           action={<Button component={Link} to="/farms">{t('nav.farms')}</Button>} />
       ) : (
+      <Tabs value={tab} onChange={(v) => setSearch(v === 'wokwi' ? { tab: 'wokwi' } : {}, { replace: true })} keepMounted>
+        <Tabs.List mb="md">
+          <Tabs.Tab value="web" leftSection={<IconWorld size={16} />}>{t('sim.tabWeb')}</Tabs.Tab>
+          <Tabs.Tab value="wokwi" leftSection={<IconCpu size={16} />}>{t('sim.tabWokwi')}</Tabs.Tab>
+        </Tabs.List>
+        <Tabs.Panel value="wokwi">
+          <Alert variant="light" color="blue" icon={<IconInfoCircle size={18} />} mb="lg">{t('wokwi.intro')}</Alert>
+          {devices.data && <WokwiGuide devices={devices.data.items} />}
+        </Tabs.Panel>
+        <Tabs.Panel value="web">
+      <Alert variant="light" color="blue" icon={<IconInfoCircle size={18} />} mb="lg">{t('sim.howTo')}</Alert>
         <Grid gap="md">
           {/* ----- Kết nối ----- */}
           <Grid.Col span={{ base: 12, lg: 5 }}>
@@ -356,6 +369,8 @@ export default function SimulatorPage() {
             </Card>
           </Grid.Col>
         </Grid>
+        </Tabs.Panel>
+      </Tabs>
       )}
     </>
   );

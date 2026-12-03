@@ -1,6 +1,10 @@
 # Giả lập ESP32 trên Wokwi
 
-Chạy firmware Smart Farm trên ESP32 ảo trong trình duyệt ([wokwi.com](https://wokwi.com)), không cần phần cứng. Mạch gồm:
+Chạy firmware Smart Farm trên ESP32 ảo trong trình duyệt ([wokwi.com](https://wokwi.com)), không cần phần cứng.
+
+> **Cách nhanh nhất:** trên web Smart Farm, mở **Mô phỏng IoT → tab ESP32 ảo (Wokwi)** (`/simulator?tab=wokwi`). Trang đó điền sẵn địa chỉ máy chủ, mã thiết bị và khoá vào `sketch.ino`, có nút sao chép từng file và báo ngay khi ESP32 ảo kết nối được. Phần dưới đây là hướng dẫn làm tay.
+
+Mạch gồm:
 
 | Linh kiện ảo | Chân | Vai trò |
 |---|---|---|
