@@ -397,10 +397,11 @@ export function CropFormModal({ crop, onClose, onSaved }: { crop?: Crop; onClose
   const { t } = useI18n();
   const [name, setName] = useState(crop?.name ?? '');
   const [category, setCategory] = useState(crop?.category ?? '');
-  const [tMin, setTMin] = useState(numStr(crop?.optimalTempMin));
-  const [tMax, setTMax] = useState(numStr(crop?.optimalTempMax));
-  const [hMin, setHMin] = useState(numStr(crop?.optimalHumidityMin));
-  const [hMax, setHMax] = useState(numStr(crop?.optimalHumidityMax));
+  // Cây mới: điền sẵn ngưỡng phổ biến giống bản web, để chỉ cần nhập tên là lưu được.
+  const [tMin, setTMin] = useState(numStr(crop ? crop.optimalTempMin : 18));
+  const [tMax, setTMax] = useState(numStr(crop ? crop.optimalTempMax : 28));
+  const [hMin, setHMin] = useState(numStr(crop ? crop.optimalHumidityMin : 60));
+  const [hMax, setHMax] = useState(numStr(crop ? crop.optimalHumidityMax : 80));
   const [sMin, setSMin] = useState(numStr(crop?.optimalSoilMoistureMin));
   const [sMax, setSMax] = useState(numStr(crop?.optimalSoilMoistureMax));
   const [pMin, setPMin] = useState(numStr(crop?.optimalPhMin));
