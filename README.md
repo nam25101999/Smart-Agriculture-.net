@@ -93,6 +93,7 @@ Khóa API thiết bị mẫu: `devkey-{DeviceCode}`, ví dụ `DEV-A1-001` / `de
 ## Tích hợp phần cứng (ESP32 / Raspberry Pi)
 
 Firmware mẫu: [firmware/esp32_smartfarm/esp32_smartfarm.ino](firmware/esp32_smartfarm/esp32_smartfarm.ino).
+Chạy firmware trên ESP32 ảo (trình giả lập Wokwi, không cần phần cứng): xem [firmware/wokwi_smartfarm](firmware/wokwi_smartfarm/README.md).
 
 ```http
 POST /api/device-gateway/telemetry
