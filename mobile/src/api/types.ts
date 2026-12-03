@@ -212,7 +212,36 @@ export interface Crop {
   id: number;
   name: string;
   category?: string | null;
+  optimalTempMin?: number;
+  optimalTempMax?: number;
+  optimalHumidityMin?: number;
+  optimalHumidityMax?: number;
+  optimalSoilMoistureMin?: number | null;
+  optimalSoilMoistureMax?: number | null;
+  optimalPhMin?: number | null;
+  optimalPhMax?: number | null;
   growthDurationDays?: number | null;
+  description?: string | null;
+}
+
+export type DeviceType = 'SensorStation' | 'ActuatorController' | 'Gateway';
+export type DeviceStatus = 'Offline' | 'Online' | 'Maintenance' | 'Error';
+
+export interface IotDevice {
+  id: number;
+  zoneId: number;
+  deviceCode: string;
+  name: string;
+  deviceType: DeviceType;
+  status: DeviceStatus;
+  ipAddress?: string | null;
+  firmwareVersion?: string | null;
+  lastPingAt?: string | null;
+}
+
+export interface DeviceCredentials {
+  device: IotDevice;
+  apiKey: string;
 }
 
 export interface PlantingSeason {

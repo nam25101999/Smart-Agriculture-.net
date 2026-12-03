@@ -19,6 +19,7 @@ import DashboardScreen from './src/screens/DashboardScreen';
 import FarmMembersScreen from './src/screens/FarmMembersScreen';
 import { FarmDetailScreen, FarmsScreen } from './src/screens/FarmsScreen';
 import LoginScreen from './src/screens/LoginScreen';
+import CropsScreen from './src/screens/CropsScreen';
 import SeasonDetailScreen from './src/screens/SeasonDetailScreen';
 import SeasonsScreen from './src/screens/SeasonsScreen';
 import ZoneScreen from './src/screens/ZoneScreen';
@@ -67,6 +68,7 @@ function SeasonsTab() {
     <SeasonStack.Navigator screenOptions={{ headerStyle: { backgroundColor: theme.card }, headerTintColor: theme.text, headerBackTitle: t('nav.back') }}>
       <SeasonStack.Screen name="Seasons" component={SeasonsScreen} options={{ title: t('tab.seasons') }} />
       <SeasonStack.Screen name="SeasonDetail" component={SeasonDetailScreen} options={({ route }) => ({ title: route.params.code ?? t('nav.seasonDetail') })} />
+      <SeasonStack.Screen name="Crops" component={CropsScreen} options={{ title: t('nav.crops') }} />
     </SeasonStack.Navigator>
   );
 }

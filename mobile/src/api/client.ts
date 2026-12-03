@@ -146,6 +146,10 @@ export const api = {
     const res = await jsonReq('PUT', path, body);
     return res.status === 204 ? (undefined as T) : res.json();
   },
+  patch: async <T = void>(path: string, body?: unknown): Promise<T> => {
+    const res = await jsonReq('PATCH', path, body);
+    return res.status === 204 ? (undefined as T) : res.json();
+  },
   del: async (path: string): Promise<void> => { await send(path, { method: 'DELETE' }); },
   upload: async <T>(path: string, form: FormData): Promise<T> => (await send(path, { method: 'POST', body: form })).json(),
   dataUri: async (path: string): Promise<string> => {

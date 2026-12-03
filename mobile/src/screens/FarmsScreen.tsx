@@ -1,9 +1,11 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
 import { View } from 'react-native';
 import { api } from '../api/client';
 import type { Farm, FarmSummary, Paged, Weather } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
+import { FarmFormModal, ZoneFormModal } from '../components/crudModals';
 import { Badge, Button, Card, Empty, ErrorText, Loading, Row, Screen, Stat, StatGrid, T } from '../components/ui';
 import { useI18n } from '../i18n';
 import type { FarmStackParams } from '../navigation';
@@ -14,10 +16,21 @@ const farmRoleTone = (r?: string | null) => (r === 'Owner' ? 'good' : r === 'Wor
 export function FarmsScreen({ navigation }: NativeStackScreenProps<FarmStackParams, 'Farms'>) {
   const { lang, t } = useI18n();
   const L = getLabels(lang);
+  const qc = useQueryClient();
+  const [adding, setAdding] = useState(false);
   const q = useQuery({ queryKey: ['farms'], queryFn: () => api.get<Paged<Farm>>('/api/farms', { pageSize: 200 }) });
   if (q.isPending) return <Loading />;
   return (
     <Screen refreshing={q.isRefetching} onRefresh={() => void q.refetch()}>
+      <View style={{ alignItems: 'flex-end' }}>
+        <Button small variant="primary" title={t('farm.add')} onPress={() => setAdding(true)} />
+      </View>
+      {adding && (
+        <FarmFormModal onClose={() => setAdding(false)} onSaved={() => {
+          void qc.invalidateQueries({ queryKey: ['farms'] });
+          void qc.invalidateQueries({ queryKey: ['overview'] });
+        }} />
+      )}
       {q.isError ? <ErrorText error={q.error} /> : q.data.items.length === 0 ? <Empty>{t('farms.empty')}</Empty> : (
         <Card>
           {q.data.items.map((f, i) => (
@@ -43,6 +56,9 @@ export function FarmsScreen({ navigation }: NativeStackScreenProps<FarmStackPara
 export function FarmDetailScreen({ route, navigation }: NativeStackScreenProps<FarmStackParams, 'FarmDetail'>) {
   const { id } = route.params;
   const { canManage } = useAuth();
+  const qc = useQueryClient();
+  const [editing, setEditing] = useState(false);
+  const [addingZone, setAddingZone] = useState(false);
   const { lang, t } = useI18n();
   const L = getLabels(lang);
   const farm = useQuery({ queryKey: ['farm', id], queryFn: () => api.get<Farm>(`/api/farms/${id}`) });
@@ -69,6 +85,7 @@ export function FarmDetailScreen({ route, navigation }: NativeStackScreenProps<F
               {farm.data?.myRole && farm.data.myRole !== 'Owner' && (
                 <Badge tone={farmRoleTone(farm.data.myRole)}>{L.farmRoleLabel[farm.data.myRole]}</Badge>
               )}
+              {isOwner && farm.data && <Button small title={t('common.edit')} onPress={() => setEditing(true)} />}
               <Button
                 small
                 title={`👥 ${t('farms.membersBtn')}`}
@@ -112,7 +129,7 @@ export function FarmDetailScreen({ route, navigation }: NativeStackScreenProps<F
               )}
           </Card>
 
-          <Card title={t('farms.zones')}>
+          <Card title={t('farms.zones')} right={isOwner ? <Button small variant="primary" title={t('zone.add')} onPress={() => setAddingZone(true)} /> : undefined}>
             {summary.data.zones.length === 0 ? <Empty>{t('farms.noZones')}</Empty> : summary.data.zones.map((z, i) => (
               <Row key={z.zoneId} last={i === summary.data.zones.length - 1} onPress={() => navigation.navigate('Zone', { id: z.zoneId, name: z.zoneName })}>
                 <View style={{ flex: 1, gap: 4 }}>
@@ -134,6 +151,29 @@ export function FarmDetailScreen({ route, navigation }: NativeStackScreenProps<F
             ))}
           </Card>
         </>
+      )}
+      {editing && farm.data && (
+        <FarmFormModal
+          farm={farm.data}
+          onClose={() => setEditing(false)}
+          onSaved={() => {
+            void qc.invalidateQueries({ queryKey: ['farms'] });
+            void qc.invalidateQueries({ queryKey: ['farm', id] });
+            void qc.invalidateQueries({ queryKey: ['farm-summary', id] });
+            void qc.invalidateQueries({ queryKey: ['weather', id] });
+          }}
+          onDeleted={() => {
+            void qc.invalidateQueries({ queryKey: ['farms'] });
+            void qc.invalidateQueries({ queryKey: ['overview'] });
+            navigation.goBack();
+          }}
+        />
+      )}
+      {addingZone && (
+        <ZoneFormModal farmId={id} onClose={() => setAddingZone(false)} onSaved={() => {
+          void qc.invalidateQueries({ queryKey: ['farm-summary', id] });
+          void qc.invalidateQueries({ queryKey: ['zones'] });
+        }} />
       )}
     </Screen>
   );

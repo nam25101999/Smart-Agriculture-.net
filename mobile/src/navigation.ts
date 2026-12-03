@@ -9,4 +9,5 @@ export type FarmStackParams = {
 export type SeasonStackParams = {
   Seasons: undefined;
   SeasonDetail: { id: number; code?: string };
+  Crops: undefined;
 };

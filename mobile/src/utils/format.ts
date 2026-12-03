@@ -105,7 +105,23 @@ export function getLabels(lang: FormatLang) {
         Seeding: 'Gieo / trồng', SoilPreparation: 'Làm đất', Inspection: 'Kiểm tra vườn', Other: 'Khác',
       };
 
-  return { severityLabel, seasonStatusLabel, zoneTypeLabel, actuatorLabel, metricLabel, roleLabel, farmRoleLabel, activityLabel };
+  const deviceTypeLabel: Record<string, string> = en
+    ? { SensorStation: 'Sensor station', ActuatorController: 'Actuator controller', Gateway: 'Gateway' }
+    : { SensorStation: 'Trạm cảm biến', ActuatorController: 'Bộ điều khiển', Gateway: 'Gateway' };
+
+  const deviceStatusLabel: Record<string, string> = en
+    ? { Online: 'Online', Offline: 'Offline', Maintenance: 'Maintenance', Error: 'Error' }
+    : { Online: 'Trực tuyến', Offline: 'Mất kết nối', Maintenance: 'Bảo trì', Error: 'Lỗi' };
+
+  /** 1 = Thứ Hai … 7 = Chủ Nhật, giống backend. */
+  const weekdayShort: Record<number, string> = en
+    ? { 1: 'Mon', 2: 'Tue', 3: 'Wed', 4: 'Thu', 5: 'Fri', 6: 'Sat', 7: 'Sun' }
+    : { 1: 'T2', 2: 'T3', 3: 'T4', 4: 'T5', 5: 'T6', 6: 'T7', 7: 'CN' };
+
+  return {
+    severityLabel, seasonStatusLabel, zoneTypeLabel, actuatorLabel, metricLabel, roleLabel, farmRoleLabel, activityLabel,
+    deviceTypeLabel, deviceStatusLabel, weekdayShort,
+  };
 }
 
 export const daysLabel = (days: string) => {

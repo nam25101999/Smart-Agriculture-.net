@@ -1,10 +1,12 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { api } from '../api/client';
-import type { Crop, Paged, PlantingSeason, SeasonStatus, Zone } from '../api/types';
-import { Badge, Card, Empty, ErrorText, Loading, Progress, Row, Screen, T } from '../components/ui';
+import type { Crop, Farm, Paged, PlantingSeason, SeasonStatus, Zone } from '../api/types';
+import { useAuth } from '../auth/AuthContext';
+import { SeasonFormModal } from '../components/crudModals';
+import { Badge, Button, Card, Empty, ErrorText, Loading, Progress, Row, Screen, T } from '../components/ui';
 import { useI18n } from '../i18n';
 import type { SeasonStackParams } from '../navigation';
 import { useTheme } from '../theme';
@@ -27,6 +29,9 @@ export default function SeasonsScreen({ navigation }: NativeStackScreenProps<Sea
   const { lang, t } = useI18n();
   const L = getLabels(lang);
   const [status, setStatus] = useState<SeasonStatus | null>(null);
+  const [adding, setAdding] = useState(false);
+  const qc = useQueryClient();
+  const { canManage } = useAuth();
 
   const q = useQuery({
     queryKey: ['seasons', status],
@@ -38,10 +43,17 @@ export default function SeasonsScreen({ navigation }: NativeStackScreenProps<Sea
   const zoneName = (id: number) => zones.data?.items.find((z) => z.id === id)?.name ?? `#${id}`;
   const cropName = (id: number) => crops.data?.find((c) => c.id === id)?.name ?? `#${id}`;
 
+  const farms = useQuery({ queryKey: ['farms'], queryFn: () => api.get<Paged<Farm>>('/api/farms', { pageSize: 200 }) });
+  const canCreate = canManage || !!farms.data?.items.some((f) => f.myRole === 'Owner');
+
   const filters: (SeasonStatus | null)[] = [null, 'Growing', 'Harvesting', 'Completed', 'Planned'];
 
   return (
     <Screen refreshing={q.isRefetching} onRefresh={() => void q.refetch()}>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        {canCreate && <View style={{ flex: 1 }}><Button small variant="primary" title={t('season.add')} onPress={() => setAdding(true)} /></View>}
+        <View style={{ flex: 1 }}><Button small title={t('season.manageCrops')} onPress={() => navigation.navigate('Crops')} /></View>
+      </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
         {filters.map((st) => {
           const active = status === st;
@@ -85,6 +97,11 @@ export default function SeasonsScreen({ navigation }: NativeStackScreenProps<Sea
             </Row>
           ))}
         </Card>
+      )}
+
+      {adding && (
+        <SeasonFormModal onClose={() => setAdding(false)}
+          onSaved={() => ['seasons', 'overview', 'zone-conditions', 'farm-summary'].forEach((k) => void qc.invalidateQueries({ queryKey: [k] }))} />
       )}
     </Screen>
   );
