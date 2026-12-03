@@ -1,4 +1,4 @@
-import { Alert, Anchor, Button, Group, PasswordInput, Stack, Text, TextInput } from '@mantine/core';
+import { Alert, Anchor, Button, Divider, Group, PasswordInput, Stack, Text, TextInput } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { IconAlertTriangle, IconLock, IconMail } from '@tabler/icons-react';
 import { useState } from 'react';
@@ -7,9 +7,10 @@ import { useAuth } from '../../auth/AuthContext';
 import { useI18n } from '../../i18n/I18nContext';
 import { errorMessage } from '../../lib/notify';
 import AuthLayout from './AuthLayout';
+import GoogleSignInButton from './GoogleSignInButton';
 
 export default function LoginPage() {
-  const { login } = useAuth();
+  const { login, loginWithGoogle } = useAuth();
   const { t } = useI18n();
   const navigate = useNavigate();
   const location = useLocation();
@@ -36,10 +37,25 @@ export default function LoginPage() {
     }
   }
 
+  async function signInWithGoogle(idToken: string) {
+    setBusy(true);
+    setError(null);
+    try {
+      await loginWithGoogle(idToken);
+      navigate((location.state as { from?: string } | null)?.from ?? '/', { replace: true });
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <AuthLayout title={t('auth.loginTitle')} subtitle={t('auth.loginSubtitle')}>
       <form onSubmit={form.onSubmit(submit)}>
         <Stack>
+          <GoogleSignInButton onCredential={signInWithGoogle} />
+          <Divider label={t('auth.or')} labelPosition="center" />
           <TextInput label={t('auth.email')} placeholder={t('auth.emailPlaceholder')} autoComplete="username" leftSection={<IconMail size={16} />}
             autoFocus {...form.getInputProps('email')} />
           <PasswordInput label={t('auth.password')} autoComplete="current-password" leftSection={<IconLock size={16} />} {...form.getInputProps('password')} />

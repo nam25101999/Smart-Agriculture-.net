@@ -98,7 +98,11 @@ public class AppDbContext : DbContext
         base.OnModelCreating(modelBuilder);
 
         // ---------- Người dùng & xác thực ----------
-        modelBuilder.Entity<User>().HasIndex(u => u.Email).IsUnique();
+        modelBuilder.Entity<User>(e =>
+        {
+            e.HasIndex(u => u.Email).IsUnique();
+            e.HasIndex(u => u.GoogleSubject).IsUnique().HasFilter("[GoogleSubject] IS NOT NULL");
+        });
 
         modelBuilder.Entity<RefreshToken>(e =>
         {

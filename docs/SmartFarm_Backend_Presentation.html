@@ -1,0 +1,876 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Smart Farm Backend – Thuyết trình Kỹ thuật (20 Slides)</title>
+<style>
+  :root {
+    --bg: #07120e;
+    --bg-card: rgba(13, 30, 23, 0.82);
+    --bg-code: #040a07;
+    --border: rgba(52, 211, 153, 0.22);
+    --text: #ecfdf5;
+    --muted: #94b3a3;
+    --accent: #10b981;
+    --cyan: #22d3ee;
+    --amber: #f59e0b;
+    --red: #ef4444;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    background: var(--bg); color: var(--text);
+    font-family: 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
+    overflow: hidden;
+  }
+  .bg-grid {
+    position: fixed; inset: 0; pointer-events: none; z-index: 0;
+    background-image:
+      linear-gradient(to right, rgba(16, 185, 129, 0.06) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(34, 211, 238, 0.05) 1px, transparent 1px);
+    background-size: 44px 44px;
+  }
+  .bg-glow {
+    position: fixed; inset: 0; pointer-events: none; z-index: 0;
+    background:
+      radial-gradient(650px 360px at 86% 12%, rgba(34, 211, 238, 0.14), transparent 70%),
+      radial-gradient(620px 380px at 10% 88%, rgba(16, 185, 129, 0.16), transparent 70%);
+  }
+
+  .deck {
+    position: relative; z-index: 1;
+    width: 100vw; height: 100vh;
+    display: flex; align-items: center; justify-content: center;
+    padding: 28px 36px 68px;
+  }
+  .slide {
+    display: none;
+    width: 100%; max-width: 1220px; height: 100%; max-height: 700px;
+    background: var(--bg-card);
+    backdrop-filter: blur(18px);
+    border: 1px solid var(--border);
+    border-radius: 22px;
+    padding: 36px 46px;
+    box-shadow: 0 28px 70px -20px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(52, 211, 153, 0.18);
+    flex-direction: column;
+    justify-content: space-between;
+    animation: fadeIn 220ms ease-out;
+    overflow-y: auto;
+  }
+  .slide.active { display: flex; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+  .slide-head { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 14px; }
+  .eyebrow {
+    font-size: 12px; font-weight: 700; letter-spacing: 1.6px; text-transform: uppercase;
+    color: var(--cyan); background: rgba(34, 211, 238, 0.1);
+    border: 1px solid rgba(34, 211, 238, 0.28); padding: 4px 12px; border-radius: 999px;
+  }
+  .slide-num { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+  h1 {
+    font-size: clamp(2rem, 3.8vw, 3.1rem); line-height: 1.15; margin: 10px 0 14px;
+    background: linear-gradient(115deg, #ecfdf5 10%, #6ee7b7 55%, #22d3ee 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  h2 { font-size: clamp(1.45rem, 2.3vw, 2rem); line-height: 1.22; margin: 0 0 16px; color: #f0fdf4; }
+  h3 { font-size: 1.05rem; margin: 0 0 8px; color: #6ee7b7; }
+  p { margin: 0 0 10px; line-height: 1.55; color: #d1fae5; }
+  .muted { color: var(--muted); }
+
+  .body { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 14px; }
+  .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+
+  .card {
+    background: rgba(8, 20, 15, 0.72);
+    border: 1px solid rgba(52, 211, 153, 0.18);
+    border-radius: 14px; padding: 16px 18px;
+  }
+  .card.accent { border-color: rgba(34, 211, 238, 0.35); background: rgba(10, 32, 34, 0.55); }
+  .card.warn { border-color: rgba(245, 158, 11, 0.38); background: rgba(46, 30, 8, 0.42); }
+
+  ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 7px; }
+  li { line-height: 1.48; color: #dcfce7; font-size: 15px; }
+  li b, .card b { color: #ffffff; }
+  code {
+    font-family: Consolas, ui-monospace, SFMono-Regular, monospace; font-size: 0.88em;
+    background: rgba(16, 185, 129, 0.14); color: #6ee7b7; padding: 1px 6px; border-radius: 5px;
+  }
+  pre {
+    margin: 0; background: var(--bg-code); border: 1px solid rgba(52, 211, 153, 0.22);
+    border-radius: 12px; padding: 13px 15px; font-family: Consolas, ui-monospace, monospace;
+    font-size: 13px; line-height: 1.55; color: #a7f3d0; overflow-x: auto; white-space: pre-wrap;
+  }
+
+  .flow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .step-box {
+    flex: 1; min-width: 125px; text-align: center;
+    background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(52, 211, 153, 0.32);
+    border-radius: 12px; padding: 11px 10px; font-size: 13.5px; font-weight: 600;
+  }
+  .step-box small { display: block; margin-top: 4px; font-weight: 400; color: var(--muted); font-size: 11.5px; }
+  .arrow { color: var(--cyan); font-weight: 800; font-size: 18px; }
+
+  .stat-val { font-size: 2rem; font-weight: 800; color: #34d399; line-height: 1.1; }
+  .stat-lbl { font-size: 12.5px; color: var(--muted); margin-top: 4px; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 9px 11px; border-bottom: 1px solid rgba(52, 211, 153, 0.14); }
+  th { color: var(--cyan); font-weight: 700; font-size: 13px; text-transform: uppercase; letter-spacing: 0.5px; }
+
+  .badge {
+    display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 700;
+    background: rgba(16, 185, 129, 0.2); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.35);
+  }
+  .badge.cyan { background: rgba(34, 211, 238, 0.16); color: #67e8f9; border-color: rgba(34, 211, 238, 0.35); }
+  .badge.amber { background: rgba(245, 158, 11, 0.18); color: #fcd34d; border-color: rgba(245, 158, 11, 0.38); }
+  .badge.red { background: rgba(239, 68, 68, 0.18); color: #fca5a5; border-color: rgba(239, 68, 68, 0.38); }
+
+  .slide-foot {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-top: 14px; padding-top: 10px; border-top: 1px solid rgba(52, 211, 153, 0.12);
+    font-size: 12px; color: var(--muted);
+  }
+
+  /* Controls */
+  .controls {
+    position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); z-index: 20;
+    display: flex; align-items: center; gap: 10px;
+    background: rgba(8, 22, 16, 0.88); backdrop-filter: blur(14px);
+    border: 1px solid var(--border); padding: 7px 14px; border-radius: 999px;
+  }
+  .btn {
+    border: 1px solid rgba(52, 211, 153, 0.28); background: rgba(16, 185, 129, 0.14);
+    color: #ecfdf5; border-radius: 999px; padding: 6px 14px; cursor: pointer; font-size: 13px; font-weight: 600;
+  }
+  .btn:hover { background: rgba(16, 185, 129, 0.28); }
+  .progress { width: 160px; height: 5px; background: rgba(255,255,255,0.1); border-radius: 999px; overflow: hidden; }
+  .progress > div { height: 100%; background: linear-gradient(90deg, var(--accent), var(--cyan)); transition: width 200ms ease; }
+
+  .overview {
+    position: fixed; inset: 0; z-index: 50; background: rgba(4, 10, 7, 0.94);
+    backdrop-filter: blur(12px); padding: 32px; overflow-y: auto; display: none;
+  }
+  .overview.open { display: block; }
+  .overview-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; max-width: 1280px; margin: 16px auto 0; }
+  .thumb {
+    text-align: left; background: var(--bg-card); border: 1px solid var(--border);
+    border-radius: 12px; padding: 12px 14px; color: var(--text); cursor: pointer;
+  }
+  .thumb.current { border-color: var(--cyan); box-shadow: 0 0 0 1px var(--cyan); }
+  .thumb small { color: var(--cyan); font-weight: 700; display: block; margin-bottom: 4px; }
+
+  @media (max-width: 860px) {
+    .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
+    .slide { padding: 22px; }
+  }
+  @media print {
+    html, body { overflow: visible; height: auto; background: #07120e; }
+    .controls, .overview, .bg-grid, .bg-glow { display: none !important; }
+    .deck { display: block; width: auto; height: auto; padding: 0; }
+    .slide { display: flex !important; page-break-after: always; max-height: none; height: 95vh; margin-bottom: 12px; }
+  }
+</style>
+</head>
+<body>
+<div class="bg-grid"></div>
+<div class="bg-glow"></div>
+
+<main class="deck" id="deck">
+
+  <!-- SLIDE 1 -->
+  <section class="slide active" data-title="Smart Farm Backend Overview">
+    <div class="slide-head"><span class="eyebrow">Đồ án Công nghệ · Backend Architecture</span><span class="slide-num">01 / 20</span></div>
+    <div class="body">
+      <div>
+        <span class="badge">ASP.NET Core · .NET 10</span> <span class="badge cyan">SQL Server · EF Core 10</span> <span class="badge">SignalR · IoT</span>
+        <h1>Smart Farm API<br/>Backend Nông nghiệp Thông minh</h1>
+        <p style="font-size:1.15rem;max-width:780px">Hệ thống Backend RESTful &amp; Realtime điều phối cảm biến IoT, tự động hóa tưới tiêu theo thời tiết, quản trị vụ mùa, phân quyền đa nông dân và truy xuất nguồn gốc QR.</p>
+      </div>
+      <div class="grid-4">
+        <div class="card"><div class="stat-val">22</div><div class="stat-lbl">API Controllers + Swagger</div></div>
+        <div class="card"><div class="stat-val">21</div><div class="stat-lbl">Bảng dữ liệu (DbSets)</div></div>
+        <div class="card"><div class="stat-val">3</div><div class="stat-lbl">Background Workers</div></div>
+        <div class="card"><div class="stat-val">5</div><div class="stat-lbl">Sự kiện SignalR Realtime</div></div>
+      </div>
+    </div>
+    <div class="slide-foot"><span>Project: SmartFarm.Api (<code>src/SmartFarm.Api</code>)</span><span>Phím ← / → để chuyển slide · Phím G xem mục lục</span></div>
+  </section>
+
+  <!-- SLIDE 2 -->
+  <section class="slide" data-title="Bài toán & Mục tiêu Backend">
+    <div class="slide-head"><span class="eyebrow">01 · Bối cảnh &amp; Mục tiêu</span><span class="slide-num">02 / 20</span></div>
+    <div class="body">
+      <h2>Bài toán thực tế &amp; Yêu cầu đặt ra cho Backend</h2>
+      <div class="grid-2">
+        <div class="card warn">
+          <h3>Thách thức tại nông trại truyền thống</h3>
+          <ul>
+            <li>Dữ liệu cảm biến, lịch bơm, nhật ký bón phân và sổ thu chi bị phân tán rời rạc.</li>
+            <li>Tưới tiêu thủ công lãng phí nước; bơm kẹt khi mất kết nối có thể gây úng/hỏng cây.</li>
+            <li>Nhiều người cùng làm chung 1 nông trại dễ làm lộ hoặc sai lệch số liệu tài chính.</li>
+            <li>Người mua nông sản khó kiểm chứng quy trình canh tác của từng lô hàng.</li>
+          </ul>
+        </div>
+        <div class="card accent">
+          <h3>Giải pháp Backend Smart Farm</h3>
+          <ul>
+            <li><b>Gateway IoT riêng biệt:</b> Thu nhận telemetry qua API key băm SHA-256 &amp; tự ngắt an toàn.</li>
+            <li><b>Tự động hóa thông minh:</b> So ngưỡng cây trồng + dự báo mưa Open-Meteo trước khi tưới.</li>
+            <li><b>Bảo mật đa tầng:</b> RBAC hệ thống + <code>FarmMember</code> (<code>Owner</code>/<code>Worker</code>/<code>Viewer</code>) + khóa sổ vụ mùa.</li>
+            <li><b>Minh bạch &amp; Báo cáo:</b> Audit Trail tự động, xuất Excel/PDF và trang QR công khai.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    <div class="slide-foot"><span>Smart Farm Backend Defense</span><span>02 / 20</span></div>
+  </section>
+
+  <!-- SLIDE 3 -->
+  <section class="slide" data-title="Công nghệ & Thư viện Backend">
+    <div class="slide-head"><span class="eyebrow">02 · Tech Stack</span><span class="slide-num">03 / 20</span></div>
+    <div class="body">
+      <h2>Hệ sinh thái công nghệ &amp; NuGet Packages (<code>SmartFarm.Api.csproj</code>)</h2>
+      <div class="grid-3">
+        <div class="card">
+          <h3>Core Framework &amp; DB</h3>
+          <ul>
+            <li><b>.NET 10</b> (<code>net10.0</code>) + C# Nullable enabled</li>
+            <li><b>EF Core 10.0.15</b> (SQL Server + RetryOnFailure)</li>
+            <li><b>EF Core InMemory</b> cho chế độ demo &amp; testing</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>Bảo mật &amp; Realtime</h3>
+          <ul>
+            <li><b>JwtBearer 10.0.15</b> (Access + Refresh Token)</li>
+            <li><b>BCrypt.Net-Next 4.2.0</b> (Hash mật khẩu)</li>
+            <li><b>ASP.NET Core SignalR</b> (<code>/hubs/farm</code>)</li>
+            <li>Built-in <code>RateLimiting</code> &amp; <code>HealthChecks</code></li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>Xuất báo cáo &amp; Tiện ích</h3>
+          <ul>
+            <li><b>ClosedXML 0.105.1</b> → Xuất Excel (<code>.xlsx</code>)</li>
+            <li><b>QuestPDF 2026.9.2</b> → Xuất PDF (<code>.pdf</code>)</li>
+            <li><b>QRCoder 1.9.0</b> → Sinh ảnh QR PNG</li>
+            <li><b>Swashbuckle 6.9.0</b> → OpenAPI + XML Docs</li>
+          </ul>
+        </div>
+      </div>
+      <div class="card accent">
+        <b>Hỗ trợ Client đa nền tảng:</b> Web React SPA build thẳng vào <code>wwwroot/</code> (1 server duy nhất) + Mobile Expo React Native + Firmware ESP32.
+      </div>
+    </div>
+    <div class="slide-foot"><span>Xem file: <code>src/SmartFarm.Api/SmartFarm.Api.csproj</code></span><span>03 / 20</span></div>
+  </section>
+
+  <!-- SLIDE 4 -->
+  <section class="slide" data-title="Kiến trúc Pipeline HTTP">
+    <div class="slide-head"><span class="eyebrow">03 · Kiến trúc Hệ thống</span><span class="slide-num">04 / 20</span></div>
+    <div class="body">
+      <h2>Luồng xử lý HTTP Request Pipeline (<code>Program.cs</code>)</h2>
+      <div class="flow">
+        <div class="step-box">Reverse Proxy<small>UseForwardedHeaders</small></div><span class="arrow">→</span>
+        <div class="step-box">Global Exception<small>ProblemDetails RFC 7807</small></div><span class="arrow">→</span>
+        <div class="step-box">Security Headers<small>nosniff / DENY</small></div><span class="arrow">→</span>
+        <div class="step-box">Static / Uploads<small>CSP default-src none</small></div><span class="arrow">→</span>
+        <div class="step-box">CORS &amp; RateLimit<small>auth / public / device</small></div><span class="arrow">→</span>
+        <div class="step-box">JWT AuthN / AuthZ<small>Controllers &amp; Hub</small></div>
+      </div>
+      <div class="grid-3">
+        <div class="card">
+          <h3>Rate Limiting tách biệt 3 luồng</h3>
+          <ul>
+            <li><code>auth</code>: Giới hạn theo IP (mặc định 10 req/phút) chống brute-force.</li>
+            <li><code>public</code>: Theo IP (60 req/phút) cho trang truy xuất QR.</li>
+            <li><code>device</code>: Theo <code>X-Device-Code</code> (120 req/phút).</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>Bảo vệ File tĩnh &amp; SPA</h3>
+          <ul>
+            <li>Thư mục <code>/uploads</code>: <code>ServeUnknownFileTypes = false</code>, tài liệu ép <code>attachment</code>.</li>
+            <li>Fallback SPA trừ <code>api|hubs|health|swagger|uploads|trace</code>.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>Khởi động tự động</h3>
+          <ul>
+            <li>Chặn chạy Production nếu chưa đổi <code>JwtSettings:Secret</code> hoặc bật <code>InMemory</code>.</li>
+            <li>Tự <code>MigrateAsync()</code> và <code>AdminBootstrapper</code>.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    <div class="slide-foot"><span>Xem file: <code>src/SmartFarm.Api/Program.cs</code></span><span>04 / 20</span></div>
+  </section>
+
+  <!-- SLIDE 5 -->
+  <section class="slide" data-title="Phân lớp & Dependency Injection">
+    <div class="slide-head"><span class="eyebrow">04 · Kiến trúc Phân lớp</span><span class="slide-num">05 / 20</span></div>
+    <div class="body">
+      <h2>Mô hình phân lớp &amp; Repository / Unit of Work</h2>
+      <div class="grid-2">
+        <div class="card">
+          <h3>4 tầng tách biệt rõ trách nhiệm</h3>
+          <ul>
+            <li><b>Presentation (<code>Controllers/</code>):</b> 22 controller mỏng, validate DTO, map route &amp; HTTP status.</li>
+            <li><b>Business Logic (<code>Services/</code>):</b> 27+ service xử lý nghiệp vụ, phân quyền qua <code>IAccessService</code>.</li>
+            <li><b>Data Access (<code>Repositories/</code>):</b> <code>IRepository&lt;T&gt;</code>, 3 repo đặc thù (<code>Farm</code>, <code>HarvestRecord</code>, <code>SensorData</code>, <code>User</code>) + <code>IUnitOfWork</code>.</li>
+            <li><b>Persistence (<code>Data/</code>):</b> <code>AppDbContext</code> quản lý UTC, AuditTrail và Migration SQL Server.</li>
+          </ul>
+        </div>
+        <div class="card accent">
+          <h3>Tổ chức DI tập trung (<code>ServiceRegistration.cs</code>)</h3>
+          <pre>builder.Services.AddSmartFarmServices();
+// Scoped per request:
+//   IUnitOfWork, IAuditContext, IAccessService
+//   IAuthService, IFarmService, IFarmMemberService
+//   ISensorProcessingService, IIrrigationEngine...
+// Singleton:
+//   IFileStorage, INotificationQueue, IRealtimeNotifier
+// HttpClient Typed:
+//   IWeatherService (10s), ITelegramSender (15s)</pre>
+          <p class="muted" style="margin-top:8px;font-size:13px">Hàm mở rộng <code>AddSmartFarmServices()</code> dùng chung giữa Production API và Integration Test.</p>
+        </div>
+      </div>
+    </div>
+    <div class="slide-foot"><span>Xem file: <code>src/SmartFarm.Api/Common/ServiceRegistration.cs</code></span><span>05 / 20</span></div>
+  </section>
+
+  <!-- SLIDE 6 -->
+  <section class="slide" data-title="Thiết kế Cơ sở dữ liệu">
+    <div class="slide-head"><span class="eyebrow">05 · Cơ sở dữ liệu (SQL Server)</span><span class="slide-num">06 / 20</span></div>
+    <div class="body">
+      <h2>Mô hình 21 Thực thể (Entities) &amp; Quan hệ cốt lõi</h2>
+      <div class="grid-3">
+        <div class="card">
+          <h3>Người dùng &amp; Nông trại</h3>
+          <ul>
+            <li><code>User</code>, <code>RefreshToken</code>, <code>PasswordResetToken</code></li>
+            <li><code>Farm</code> (Lat/Lon, AreaM2, UserId chủ gốc)</li>
+            <li><code>FarmMember</code> (FarmId, UserId, <code>FarmRole</code>)</li>
+            <li><code>Zone</code> (OpenField, Greenhouse, Hydroponic, VerticalFarm)</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>IoT &amp; Tự động hóa</h3>
+          <ul>
+            <li><code>IotDevice</code> (SensorStation, Controller, Gateway)</li>
+            <li><code>SensorData</code> (Index <code>RecordedAt</code> tối ưu truy vấn)</li>
+            <li><code>Actuator</code> &amp; <code>ActuatorLog</code></li>
+            <li><code>AutomationRule</code> &amp; <code>IrrigationSchedule</code> &amp; <code>IrrigationLog</code></li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>Nông học, Tài chính &amp; Hệ thống</h3>
+          <ul>
+            <li><code>Crop</code> (ngưỡng tối ưu Nhiệt, Ẩm, Đất, pH)</li>
+            <li><code>PlantingSeason</code> → <code>FarmActivity</code> + <code>HarvestRecord</code></li>
+            <li><code>Alert</code> &amp; <code>NotificationLog</code></li>
+            <li><code>FileAttachment</code> &amp; <code>AuditLog</code></li>
+          </ul>
+        </div>
+      </div>
+      <div class="card">
+        <b>Chuỗi phân cấp dữ liệu:</b> <code>User / FarmMember</code> ➔ <code>Farm</code> ➔ <code>Zone</code> ➔ (<code>IotDevice → Actuator</code> | <code>PlantingSeason → HarvestRecord / FarmActivity</code>)
+      </div>
+    </div>
+    <div class="slide-foot"><span>Xem file: <code>src/SmartFarm.Api/Data/AppDbContext.cs</code> &amp; <code>Migrations/</code></span><span>06 / 20</span></div>
+  </section>
+
+  <!-- SLIDE 7 -->
+  <section class="slide" data-title="Chuẩn hóa UTC & Timezone">
+    <div class="slide-head"><span class="eyebrow">06 · Chuẩn hóa Dữ liệu</span><span class="slide-num">07 / 20</span></div>
+    <div class="body">
+      <h2>Quy ước UTC toàn hệ thống &amp; Quy đổi Múi giờ địa phương</h2>
+      <div class="grid-2">
+        <div class="card">
+          <h3>ValueConverter tự động trong <code>AppDbContext</code></h3>
+          <pre>protected override void ConfigureConventions(...)
+{
+    configurationBuilder.Properties&lt;DateTime&gt;()
+        .HaveConversion&lt;UtcDateTimeConverter&gt;();
+    configurationBuilder.Properties&lt;DateTime?&gt;()
+        .HaveConversion&lt;NullableUtcDateTimeConverter&gt;();
+}</pre>
+          <p class="muted" style="margin-top:8px;font-size:13.5px">Mọi cột <code>DateTime</code> lưu DB đều chuẩn hóa UTC; khi đọc ra tự gắn <code>DateTimeKind.Utc</code> để JSON serializer xuất chuẩn ISO-8601 có hậu tố <code>Z</code>.</p>
+        </div>
+        <div class="card accent">
+          <h3>Ứng dụng theo múi giờ Nông trại</h3>
+          <ul>
+            <li><b>Lịch tưới (<code>IrrigationEngine</code>):</b> Lấy <code>SmartFarmOptions.GetTimeZone()</code> (giờ Việt Nam) để đối chiếu thứ trong tuần &amp; <code>StartTime</code>.</li>
+            <li><b>Báo cáo (<code>ReportService</code>):</b> Đổi mốc đầu/cuối tháng hoặc năm theo giờ địa phương sang UTC trước khi truy vấn SQL.</li>
+            <li><b>Truy xuất QR (<code>TraceController</code>):</b> Quy đổi ngày thu hoạch &amp; nhật ký sang giờ địa phương để hiển thị đúng cho người tiêu dùng.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    <div class="slide-foot"><span>Tránh lỗi lệch 7 tiếng giữa Server UTC và người dùng Việt Nam</span><span>07 / 20</span></div>
+  </section>
+
+  <!-- SLIDE 8 -->
+  <section class="slide" data-title="Xác thực & Bảo mật Tài khoản">
+    <div class="slide-head"><span class="eyebrow">07 · Authentication &amp; Security</span><span class="slide-num">08 / 20</span></div>
+    <div class="body">
+      <h2>Xác thực JWT, Refresh Token Rotation &amp; Chống tấn công dò mật khẩu</h2>
+      <div class="grid-2">
+        <div class="card">
+          <h3>Bảo mật Đăng nhập (<code>AuthService.cs</code>)</h3>
+          <ul>
+            <li><b>BCrypt Password Hashing</b> cho mật khẩu mạnh (8–100 ký tự, gồm chữ và số).</li>
+            <li><b>Timing-safe Check:</b> Luôn verify với <code>DummyHash</code> kể cả khi email không tồn tại để tránh lộ user qua thời gian phản hồi.</li>
+            <li><b>Account Lockout:</b> Khóa tạm thời sau <code>MaxFailedLogins</code> lần sai liên tiếp trong <code>LockoutMinutes</code> phút.</li>
+            <li><b>Đăng ký công khai:</b> Luôn gán vai trò <code>Roles.Farmer</code> (chỉ Admin mới cấp Manager/Admin).</li>
+          </ul>
+        </div>
+        <div class="card accent">
+          <h3>Vòng đời Token &amp; Khôi phục Mật khẩu</h3>
+          <ul>
+            <li><b>JWT Access Token</b> ngắn hạn + <b>Refresh Token</b> lưu hash (<code>TokenHash</code>) trong DB.</li>
+            <li><b>Refresh Token Rotation:</b> Mỗi lần làm mới sẽ thu hồi token cũ và cấp cặp token mới; phát hiện dùng lại token đã thu hồi.</li>
+            <li><b>ChangePassword:</b> Thu hồi toàn bộ phiên trên các thiết bị khác.</li>
+            <li><b>Forgot / Reset Password:</b> Sinh token ngẫu nhiên băm SHA-256, gửi link qua SMTP có hạn sử dụng.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    <div class="slide-foot"><span>Xem file: <code>src/SmartFarm.Api/Services/AuthService.cs</code> &amp; <code>Jwt/</code></span><span>08 / 20</span></div>
+  </section>
+
+  <!-- SLIDE 9 -->
+  <section class="slide" data-title="Phân quyền Đa tầng RBAC + FarmRole">
+    <div class="slide-head"><span class="eyebrow">08 · Authorization &amp; RBAC</span><span class="slide-num">09 / 20</span></div>
+    <div class="body">
+      <h2>Phân quyền 2 lớp: System Role &amp; FarmMember Role (<code>IAccessService</code>)</h2>
+      <table>
+        <thead>
+          <tr><th>Vai trò</th><th>Phạm vi Nông trại</th><th>Thiết bị, Khu vực, Thành viên</th><th>Vận hành Bơm &amp; Ghi Sản lượng</th><th>Xem/Sửa Thu nhập &amp; Chi phí</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><span class="badge red">Admin</span></td><td>Toàn hệ thống</td><td>Toàn quyền + Quản lý Users</td><td>Toàn quyền</td><td>Toàn quyền (kể cả đã khóa sổ)</td></tr>
+          <tr><td><span class="badge cyan">Manager</span></td><td>Toàn hệ thống</td><td>Toàn quyền (trừ Users)</td><td>Toàn quyền</td><td>Toàn quyền (kể cả đã khóa sổ)</td></tr>
+          <tr><td><span class="badge">Farmer · Owner</span></td><td>Trại sở hữu / đồng chủ</td><td>Toàn quyền trên trại đó</td><td>Toàn quyền (khi vụ còn mở)</td><td>Xem &amp; sửa khi vụ còn mở</td></tr>
+          <tr><td><span class="badge amber">Farmer · Worker</span></td><td>Trại được chia sẻ</td><td>Chỉ xem cấu hình</td><td>Bật bơm, xử lý cảnh báo, ghi kg</td><td>Bị ẩn (<code>UnitPrice=null</code>, <code>Cost=0</code>)</td></tr>
+          <tr><td><span class="badge">Farmer · Viewer</span></td><td>Trại được chia sẻ</td><td>Chỉ xem</td><td>Bị chặn (<code>403 Forbidden</code>)</td><td>Bị ẩn hoàn toàn</td></tr>
+        </tbody>
+      </table>
+      <div class="card">
+        <b>Chống IDOR (Insecure Direct Object Reference):</b> <code>AccessService</code> lọc ngay tại <code>IQueryable</code> (<code>Farms()</code>, <code>Zones()</code>, <code>Devices()</code>, <code>Seasons()</code>). Tài nguyên ngoài phạm vi trả về <code>404 Not Found</code> để không làm lộ ID tồn tại.
+      </div>
+    </div>
+    <div class="slide-foot"><span>Xem file: <code>src/SmartFarm.Api/Services/AccessService.cs</code> &amp; <code>FarmMemberService.cs</code></span><span>09 / 20</span></div>
+  </section>
+
+  <!-- SLIDE 10 -->
+  <section class="slide" data-title="Bảo vệ Tài chính & Khóa sổ Vụ mùa">
+    <div class="slide-head"><span class="eyebrow">09 · Financial Integrity</span><span class="slide-num">10 / 20</span></div>
+    <div class="body">
+      <h2>Cơ chế Bảo vệ Dữ liệu Thu nhập &amp; Khóa sổ Vụ mùa</h2>
+      <div class="grid-2">
+        <div class="card">
+          <h3>Bảo mật Tài chính theo <code>FarmRole</code></h3>
+          <ul>
+            <li><b>Cấp truy vấn:</b> <code>AccessService.FinanceFarms()</code> &amp; <code>FinanceSeasons()</code> chỉ trả về nông trại mà user là <code>Owner</code> (hoặc Admin/Manager).</li>
+            <li><b>Ẩn trường nhạy cảm:</b> Trong <code>HarvestRecordService</code> &amp; <code>FarmActivityService</code>, nếu người xem là <code>Worker</code>/<code>Viewer</code>: trả về sản lượng (kg) &amp; công việc bình thường nhưng ép <code>UnitPrice = null</code> và <code>Cost = 0</code>.</li>
+            <li><b>Tạo mới bởi Worker:</b> Cho phép Worker ghi nhận thu hoạch/công việc nhưng chặn truyền giá/chi phí (mặc định <code>null</code>/<code>0</code>).</li>
+          </ul>
+        </div>
+        <div class="card accent">
+          <h3>Khóa sổ Vụ mùa (Season Lock)</h3>
+          <ul>
+            <li>Khi <code>PlantingSeason</code> chuyển trạng thái sang <code>Completed</code> hoặc <code>Failed</code>:</li>
+            <li>Cả <code>Worker</code> lẫn <code>Owner</code> (Farmer) <b>không thể sửa/xóa</b> bản ghi thu hoạch và chi phí đã chốt sổ.</li>
+            <li>Cờ <code>canViewFinance</code> &amp; <code>canEditFinance</code> được tính toán ở Backend trả về cho Web/Mobile đồng bộ UI.</li>
+            <li>Chỉ <code>Admin</code> / <code>Manager</code> mới có quyền điều chỉnh sau khóa sổ (và mọi chỉnh sửa đều lưu vào <code>AuditLog</code>).</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    <div class="slide-foot"><span>Xem file: <code>HarvestRecordService.cs</code>, <code>FarmActivityService.cs</code>, <code>ReportService.cs</code></span><span>10 / 20</span></div>
+  </section>
+
+  <!-- SLIDE 11 -->
+  <section class="slide" data-title="Cổng Giao tiếp IoT Gateway">
+    <div class="slide-head"><span class="eyebrow">10 · IoT Gateway</span><span class="slide-num">11 / 20</span></div>
+    <div class="body">
+      <h2>Cổng Thiết bị IoT (<code>DeviceGatewayController</code>)</h2>
+      <div class="grid-2">
+        <div class="card">
+          <h3>Xác thực Phần cứng không dùng JWT</h3>
+          <ul>
+            <li>Sử dụng cặp Header: <code>X-Device-Code</code> + <code>X-Device-Key</code>.</li>
+            <li>API key sinh ngẫu nhiên khi tạo thiết bị, <b>chỉ hiển thị 1 lần</b> cho chủ trại nạp vào ESP32; Database chỉ lưu mã băm <b>SHA-256</b> (<code>ApiKeyHash</code>).</li>
+            <li>Hỗ trợ cấp lại khóa mới (<code>RegenerateKeyAsync</code>) vô hiệu hóa khóa cũ ngay lập tức.</li>
+            <li>Rate limit riêng <code>device</code>: 120 req/phút theo từng <code>DeviceCode</code>.</li>
+          </ul>
+        </div>
+        <div class="card accent">
+          <h3>3 Endpoint chuyên dụng cho ESP32</h3>
+          <ul>
+            <li><code>POST /api/device-gateway/telemetry</code><br/>Gửi Nhiệt độ, Ẩm KK, Ẩm đất, pH, Ánh sáng, CO₂. Trả về cảnh báo phát sinh + lệnh relay mới. Chặn nếu thiết bị đang <code>Maintenance</code>.</li>
+            <li><code>POST /api/device-gateway/heartbeat</code><br/>Cập nhật nhịp sống, IP, FirmwareVersion và nhận danh sách lệnh relay.</li>
+            <li><code>GET /api/device-gateway/commands</code><br/>Polling trạng thái mong muốn của từng <code>ChannelPin</code>.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    <div class="slide-foot"><span>Xem file: <code>Controllers/DeviceGatewayController.cs</code> &amp; <code>IotDeviceService.cs</code></span><span>11 / 20</span></div>
+  </section>
+
+  <!-- SLIDE 12 -->
+  <section class="slide" data-title="Pipeline Xử lý Cảm biến">
+    <div class="slide-head"><span class="eyebrow">11 · Telemetry Processing Pipeline</span><span class="slide-num">12 / 20</span></div>
+    <div class="body">
+      <h2>Luồng xử lý 6 bước mỗi bản tin Cảm biến (<code>SensorProcessingService</code>)</h2>
+      <div class="flow">
+        <div class="step-box">1. Lưu SensorData<small>Chuẩn hóa RecordedAt</small></div><span class="arrow">→</span>
+        <div class="step-box">2. Trạng thái Device<small>Online + đóng alert offline</small></div><span class="arrow">→</span>
+        <div class="step-box">3. So ngưỡng Crop<small>ThresholdEvaluator</small></div><span class="arrow">→</span>
+        <div class="step-box">4. Sinh Alert<small>AlertRaiser chống trùng</small></div><span class="arrow">→</span>
+        <div class="step-box">5. Chạy Luật tự động<small>AutomationRule + Cooldown</small></div><span class="arrow">→</span>
+        <div class="step-box">6. Đẩy Realtime<small>SignalR + NotifyQueue</small></div>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <h3>Đánh giá Ngưỡng &amp; Chống Spam Cảnh báo</h3>
+          <ul>
+            <li>Tự tìm <code>Crop</code> của vụ đang <code>Growing</code> / <code>Harvesting</code> trong <code>Zone</code> đó.</li>
+            <li><code>ThresholdEvaluator</code> kiểm tra đồng thời 4–6 chỉ số, phân mức <code>Warning</code> hay <code>Critical</code> tùy biên độ vượt.</li>
+            <li><code>AlertRaiser</code> kiểm tra cảnh báo tương tự chưa xử lý để tránh gửi hàng trăm cảnh báo giống hệt nhau mỗi phút.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>Kích hoạt Luật tự động (<code>AutomationRule</code>)</h3>
+          <ul>
+            <li>Kiểm tra toán tử (<code>&gt;</code>, <code>&gt;=</code>, <code>&lt;</code>, <code>&lt;=</code>) và thời gian chờ <code>CooldownMinutes</code>.</li>
+            <li>Bỏ qua nếu thiết bị chấp hành đã ở đúng trạng thái mong muốn.</li>
+            <li>Nếu bật bơm/van tưới, tự động ghi thêm <code>IrrigationLog</code> với nguồn <code>Automation</code>.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    <div class="slide-foot"><span>Xem file: <code>Services/SensorProcessingService.cs</code> &amp; <code>ThresholdEvaluator.cs</code></span><span>12 / 20</span></div>
+  </section>
+
+  <!-- SLIDE 13 -->
+  <section class="slide" data-title="Tưới Thông minh & Thời tiết">
+    <div class="slide-head"><span class="eyebrow">12 · Smart Irrigation &amp; Weather</span><span class="slide-num">13 / 20</span></div>
+    <div class="body">
+      <h2>Bộ máy Tưới Thông minh &amp; Dự báo Thời tiết (<code>IrrigationEngine</code> + <code>WeatherService</code>)</h2>
+      <div class="grid-2">
+        <div class="card">
+          <h3>Điều kiện ra quyết định Tưới tự động</h3>
+          <ul>
+            <li><b>Khớp lịch theo múi giờ trại:</b> Kiểm tra thứ trong tuần &amp; giờ bắt đầu trong cửa sổ <code>GraceWindow = 5 phút</code> (tránh tưới bù sai giờ nếu server vừa khởi động lại).</li>
+            <li><b>Bỏ qua theo cảm biến đất:</b> Nếu có số đo độ ẩm đất tươi trong vòng <code>1 giờ</code> (<code>FreshReadingWindow</code>) ≥ <code>SkipIfSoilMoistureAbove</code> → Bỏ qua, ghi log lý do.</li>
+            <li><b>Hoãn theo thời tiết (Khu vực <code>OpenField</code>):</b> Gọi <code>GetRainAroundAsync</code> cộng mưa đã rơi + dự báo sắp tới; nếu ≥ <code>SkipIfRainMm</code> → Hoãn tưới!</li>
+          </ul>
+        </div>
+        <div class="card accent">
+          <h3>Tích hợp Open-Meteo API (<code>OpenMeteoWeatherService</code>)</h3>
+          <ul>
+            <li>Lấy thời tiết hiện tại + theo giờ (48h) + 7 ngày miễn phí, không cần API key.</li>
+            <li>Cache kết quả theo tọa độ làm tròn <code>F2</code> trong <code>IMemoryCache</code> (giảm tải API ngoài).</li>
+            <li><b>Chống quá tải/tưới tràn:</b> Mọi lần bật bơm đều gắn <code>PlannedEndAt</code> / <code>AutoOffAt</code>; <code>ProcessAutoOffAsync</code> tự tắt thiết bị khi hết giờ.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    <div class="slide-foot"><span>Xem file: <code>Services/IrrigationEngine.cs</code> &amp; <code>Services/WeatherService.cs</code></span><span>13 / 20</span></div>
+  </section>
+
+  <!-- SLIDE 14 -->
+  <section class="slide" data-title="Background Workers">
+    <div class="slide-head"><span class="eyebrow">13 · Background Jobs</span><span class="slide-num">14 / 20</span></div>
+    <div class="body">
+      <h2>3 Hosted Services chạy nền liên tục (<code>BackgroundJobs/</code>)</h2>
+      <div class="grid-3">
+        <div class="card">
+          <h3>1. IrrigationSchedulerWorker</h3>
+          <ul>
+            <li>Chu kỳ: <code>SchedulerIntervalSeconds</code> (mặc định ≥ 5s) bằng <code>PeriodicTimer</code>.</li>
+            <li>Tắt thiết bị hết giờ (<code>ProcessAutoOffAsync</code>).</li>
+            <li>Quét &amp; thực thi lịch tưới đến hạn (<code>RunDueSchedulesAsync</code>).</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>2. DeviceMonitorWorker</h3>
+          <ul>
+            <li>Chu kỳ: <b>1 phút/lần</b>.</li>
+            <li>Kiểm tra nhịp kết nối: thiết bị im lặng quá ngưỡng → chuyển <code>Offline</code> + sinh cảnh báo <code>Critical</code>.</li>
+            <li>Mỗi ngày dọn dữ liệu <code>SensorData</code>, token hết hạn &amp; <code>NotificationLog</code> cũ.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>3. NotificationWorker</h3>
+          <ul>
+            <li>Lắng nghe bất đồng bộ từ <code>INotificationQueue</code>.</li>
+            <li>Gửi Email &amp; Telegram ngoài luồng HTTP request.</li>
+            <li>Bật/tắt toàn bộ worker qua cấu hình <code>SmartFarm:EnableBackgroundJobs</code>.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="card accent">
+        <b>Thiết kế Scope an toàn:</b> Mỗi vòng lặp tạo <code>IServiceScopeFactory.CreateScope()</code> mới để sử dụng <code>AppDbContext</code> đúng vòng đời Scoped, có <code>try/catch</code> cô lập lỗi để worker không bao giờ chết ngầm.
+      </div>
+    </div>
+    <div class="slide-foot"><span>Xem file: <code>BackgroundJobs/Workers.cs</code> &amp; <code>BackgroundJobs/NotificationWorker.cs</code></span><span>14 / 20</span></div>
+  </section>
+
+  <!-- SLIDE 15 -->
+  <section class="slide" data-title="Realtime SignalR">
+    <div class="slide-head"><span class="eyebrow">14 · Realtime Hub</span><span class="slide-num">15 / 20</span></div>
+    <div class="body">
+      <h2>Đẩy sự kiện Thời gian thực qua SignalR (<code>FarmHub</code>)</h2>
+      <div class="grid-2">
+        <div class="card">
+          <h3>Phân nhóm Bảo mật kết nối (<code>/hubs/farm</code>)</h3>
+          <ul>
+            <li>Yêu cầu <code>[Authorize]</code> (truyền JWT qua query string <code>access_token</code> cho WebSocket).</li>
+            <li><b>Admin / Manager:</b> Tự động tham gia group <code>farms:all</code> nhận toàn bộ sự kiện.</li>
+            <li><b>Farmer:</b> Truy vấn <code>uow.Farms.GetIdsOwnedByAsync(uid)</code> (gồm cả trại sở hữu &amp; trại được chia sẻ qua <code>FarmMembers</code>) để join đúng các group <code>farm:{farmId}</code>.</li>
+            <li><code>JoinFarm(farmId)</code> kiểm tra quyền trước khi cho vào group khi vừa tạo trại mới.</li>
+          </ul>
+        </div>
+        <div class="card accent">
+          <h3>5 Sự kiện Realtime chuẩn hóa (<code>RealtimeEvents</code>)</h3>
+          <ul>
+            <li><code>sensorData</code> — Cập nhật số đo cảm biến mới nhất lên biểu đồ &amp; card.</li>
+            <li><code>alertCreated</code> — Hiện popup/chuông cảnh báo ngay lập tức.</li>
+            <li><code>actuatorChanged</code> — Đồng bộ công tắc bơm/van/quạt giữa mọi thiết bị.</li>
+            <li><code>deviceStatusChanged</code> — Báo thiết bị Online / Offline tức thì.</li>
+            <li><code>irrigationStarted</code> — Cập nhật nhật ký &amp; số lần tưới trong ngày.</li>
+          </ul>
+          <p class="muted" style="font-size:13px;margin-top:8px"><code>SignalRNotifier</code> bắt exception nhẹ để lỗi push không làm hỏng giao dịch CSDL chính.</p>
+        </div>
+      </div>
+    </div>
+    <div class="slide-foot"><span>Xem file: <code>Hubs/FarmHub.cs</code> &amp; <code>Services/RealtimeNotifier.cs</code></span><span>15 / 20</span></div>
+  </section>
+
+  <!-- SLIDE 16 -->
+  <section class="slide" data-title="Hàng đợi Thông báo Đa kênh">
+    <div class="slide-head"><span class="eyebrow">15 · Multi-channel Notifications</span><span class="slide-num">16 / 20</span></div>
+    <div class="body">
+      <h2>Kiến trúc Hàng đợi Thông báo Email &amp; Telegram</h2>
+      <div class="flow">
+        <div class="step-box">Alert mới<small>Sensor / DeviceMonitor</small></div><span class="arrow">→</span>
+        <div class="step-box">NotificationQueue<small>Channel&lt;int&gt; Bounded(5000)</small></div><span class="arrow">→</span>
+        <div class="step-box">NotificationWorker<small>SingleReader Async</small></div><span class="arrow">→</span>
+        <div class="step-box">NotificationDispatcher<small>Lọc người nhận &amp; Severity</small></div><span class="arrow">→</span>
+        <div class="step-box">SMTP / Telegram<small>Lưu NotificationLog</small></div>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <h3>Vì sao dùng <code>System.Threading.Channels</code>?</h3>
+          <ul>
+            <li>Tách hẳn thời gian chờ mạng của SMTP / Telegram API (có thể mất 1–5s) ra khỏi request của ESP32 (cần phản hồi nhanh &lt; 100ms).</li>
+            <li>Cấu hình <code>BoundedChannelOptions(5000)</code> với <code>FullMode = DropOldest</code> để bảo vệ RAM khi bão cảnh báo.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>Cá nhân hóa Kênh nhận cho từng User</h3>
+          <ul>
+            <li>Mỗi user tự cấu hình <code>NotifyByEmail</code>, <code>TelegramChatId</code> và ngưỡng tối thiểu <code>NotifyMinSeverity</code> (Info / Warning / Critical).</li>
+            <li>Cảnh báo mức <code>Critical</code> gửi kèm tới cả Admin/Manager.</li>
+            <li>Có endpoint gửi thử (<code>POST /api/auth/me/notifications/test</code>) kiểm tra cấu hình ngay.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    <div class="slide-foot"><span>Xem file: <code>NotificationQueue.cs</code>, <code>NotificationDispatcher.cs</code>, <code>EmailSender.cs</code>, <code>TelegramSender.cs</code></span><span>16 / 20</span></div>
+  </section>
+
+  <!-- SLIDE 17 -->
+  <section class="slide" data-title="Vụ mùa, Báo cáo & Xuất Excel/PDF">
+    <div class="slide-head"><span class="eyebrow">16 · Seasons &amp; Financial Reports</span><span class="slide-num">17 / 20</span></div>
+    <div class="body">
+      <h2>Quản lý Vụ mùa, Lợi nhuận &amp; Xuất Báo cáo Excel / PDF / CSV</h2>
+      <div class="grid-2">
+        <div class="card">
+          <h3>Vòng đời Vụ mùa &amp; Tổng hợp</h3>
+          <ul>
+            <li>Máy trạng thái chặt chẽ: <code>Planned → Growing → Harvesting → Completed / Failed</code>; tối đa 1 vụ đang chạy mỗi khu vực.</li>
+            <li>Tự sinh mã vụ (<code>SeasonCode</code>) và dự kiến ngày thu hoạch theo <code>Crop.GrowthDurationDays</code>.</li>
+            <li>Ghi nhận thu hoạch tự động cộng dồn <code>ActualYieldKg</code>; tính năng suất (kg/m²), tỷ lệ đạt dự kiến (%), cơ cấu chi phí theo công việc.</li>
+          </ul>
+        </div>
+        <div class="card accent">
+          <h3>Xuất Báo cáo Đa định dạng</h3>
+          <ul>
+            <li><b><code>ExcelReportWriter</code> (ClosedXML):</b> Tạo file <code>.xlsx</code> nhiều sheet định dạng bảng, tổng hợp sản lượng, doanh thu, chi phí, lợi nhuận.</li>
+            <li><b><code>PdfReportWriter</code> (QuestPDF):</b> Render báo cáo PDF chuyên nghiệp kèm phân tích theo tháng, vụ mùa, chi phí hoạt động.</li>
+            <li><b><code>CsvExport</code>:</b> Xuất nhanh thu hoạch, dữ liệu cảm biến, nhật ký thao tác (UTF-8).</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    <div class="slide-foot"><span>Xem file: <code>ReportService.cs</code>, <code>ExcelReportWriter.cs</code>, <code>PdfReportWriter.cs</code></span><span>17 / 20</span></div>
+  </section>
+
+  <!-- SLIDE 18 -->
+  <section class="slide" data-title="Truy xuất QR & Lưu trữ File An toàn">
+    <div class="slide-head"><span class="eyebrow">17 · Traceability &amp; Secure Uploads</span><span class="slide-num">18 / 20</span></div>
+    <div class="body">
+      <h2>Truy xuất Nguồn gốc QR Công khai &amp; Upload File An toàn</h2>
+      <div class="grid-2">
+        <div class="card">
+          <h3>Hệ thống QR Truy xuất (<code>TraceabilityService</code> + <code>TraceController</code>)</h3>
+          <ul>
+            <li>Sinh mã <code>TraceCode</code> 10 ký tự từ bảng chữ cái loại bỏ ký tự dễ nhầm (<code>0/o, 1/l/i</code>) bằng <code>RandomNumberGenerator</code>.</li>
+            <li>Endpoint <code>/api/harvest-records/{id}/qr</code> trả ảnh PNG bằng <code>QRCoder</code>.</li>
+            <li>Trang <code>/trace/{code}</code> công khai cho người mua quét: chỉ hiển thị cây trồng, khu vực, hành trình canh tác (≤ ngày thu hoạch) &amp; ảnh; <b>tuyệt đối ẩn đơn giá, chi phí, người làm, ghi chú nội bộ</b>.</li>
+          </ul>
+        </div>
+        <div class="card accent">
+          <h3>Kiểm soát Upload File (<code>FileService</code> &amp; <code>FileTypeDetector</code>)</h3>
+          <ul>
+            <li>Đa hình sở hữu qua <code>FileOwnerType</code> (<code>Farm</code>, <code>Zone</code>, <code>PlantingSeason</code>, <code>HarvestRecord</code>...).</li>
+            <li><b>Chống giả mạo đuôi file:</b> Đọc &amp; kiểm tra <b>Magic Bytes</b> (JPG, PNG, GIF, WEBP ≤ 5MB; PDF, DOCX, XLSX, CSV, TXT, ZIP ≤ 20MB).</li>
+            <li><b>Chống Path Traversal:</b> Tạo key ngẫu nhiên <code>yyyy/MM/Guid</code>; <code>ResolvePath</code> xác minh đường dẫn nằm trong <code>RootPath</code>; thiết kế qua interface <code>IFileStorage</code> sẵn sàng chuyển sang S3/Azure Blob.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    <div class="slide-foot"><span>Xem file: <code>TraceabilityService.cs</code>, <code>TraceController.cs</code>, <code>FileService.cs</code>, <code>FileStorage.cs</code></span><span>18 / 20</span></div>
+  </section>
+
+  <!-- SLIDE 19 -->
+  <section class="slide" data-title="Audit Trail Tự động">
+    <div class="slide-head"><span class="eyebrow">18 · Compliance &amp; Auditability</span><span class="slide-num">19 / 20</span></div>
+    <div class="body">
+      <h2>Nhật ký Thao tác Tự động (<code>AuditTrail</code> trong <code>AppDbContext</code>)</h2>
+      <div class="grid-2">
+        <div class="card">
+          <h3>Cơ chế Intercept tại <code>SaveChangesAsync</code></h3>
+          <ul>
+            <li>Tự động quét EF Core <code>ChangeTracker</code> trước khi lưu để bắt mọi thao tác <b>Create / Update / Delete</b>.</li>
+            <li>Bản ghi <code>Create</code> dùng mẫu <code>Pending.Complete()</code> để lấy đúng <code>Id</code> tự tăng sau khi DB sinh xong.</li>
+            <li>Cờ <code>_writingAudit</code> chặn vòng lặp vô hạn khi lưu chính bảng <code>AuditLogs</code>.</li>
+            <li>Ghi nhận kèm <code>UserId</code>, <code>UserName</code>, <code>IpAddress</code>, thời điểm UTC và JSON diff <code>{ old, new }</code>.</li>
+          </ul>
+        </div>
+        <div class="card accent">
+          <h3>Lọc nhiễu &amp; Che giấu Trường bí mật</h3>
+          <ul>
+            <li><b><code>IgnoredTypes</code>:</b> Không log các bảng sinh liên tục (<code>SensorData</code>, <code>ActuatorLog</code>, <code>IrrigationLog</code>, <code>NotificationLog</code>, <code>RefreshToken</code>).</li>
+            <li><b><code>NoiseProperties</code>:</b> Bỏ qua thay đổi chỉ cập nhật <code>LastPingAt</code>, <code>LastLoginAt</code>, <code>UpdatedAt</code>, <code>AutoOffAt</code>…</li>
+            <li><b><code>SecretProperties</code>:</b> Tuyệt đối không ghi giá trị của <code>Password</code>, <code>ApiKeyHash</code>, <code>TokenHash</code>.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    <div class="slide-foot"><span>Xem file: <code>src/SmartFarm.Api/Data/AuditTrail.cs</code> &amp; <code>AuditLogsController.cs</code></span><span>19 / 20</span></div>
+  </section>
+
+  <!-- SLIDE 20 -->
+  <section class="slide" data-title="Kiểm thử, Triển khai & Lộ trình Nâng cấp">
+    <div class="slide-head"><span class="eyebrow">19 · Testing, DevOps &amp; Roadmap</span><span class="slide-num">20 / 20</span></div>
+    <div class="body">
+      <h2>Kiểm thử Tự động, Triển khai Production &amp; Hướng Nâng cấp</h2>
+      <div class="grid-3">
+        <div class="card">
+          <h3>Kiểm thử (<code>tests/SmartFarm.Tests</code>)</h3>
+          <ul>
+            <li><code>ApiIntegrationTests</code>, <code>FarmMemberTests</code>, <code>FileServiceTests</code></li>
+            <li><code>NewFeatureTests</code>, <code>NotificationTests</code>, <code>PagingTests</code></li>
+            <li><code>RepositoryTests</code>, <code>SmartLogicTests</code></li>
+            <li>Test trên <code>TestHost</code> (ASP.NET Core TestServer).</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>DevOps &amp; Vận hành</h3>
+          <ul>
+            <li><b>Docker + Caddyfile:</b> Reverse proxy tự cấp HTTPS.</li>
+            <li><b>HealthChecks:</b> <code>/health/live</code> &amp; <code>/health/ready</code> (check DB).</li>
+            <li><b>JSON Console Log</b> (Loki/ELK) + <code>backup-db.sh</code>.</li>
+            <li><b>GitHub Actions CI:</b> Build, Test, EF migration check, NuGet &amp; Trivy/audit.</li>
+          </ul>
+        </div>
+        <div class="card accent">
+          <h3>Hướng nâng cấp tiếp theo</h3>
+          <ul>
+            <li><b>Outbox SQL / Redis</b> thay hàng đợi RAM cho Notification.</li>
+            <li><b>S3 / MinIO</b> implement cho <code>IFileStorage</code>.</li>
+            <li><b>MQTT Broker</b> cho ESP32 điều khiển &lt; 1s + OTA.</li>
+            <li><b>Redis Backplane + Lock</b> để scale nhiều node API.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="card" style="text-align:center">
+        <b>Cảm ơn đã lắng nghe!</b> — Smart Farm Backend (.NET 10 · EF Core · SQL Server · SignalR · IoT)
+      </div>
+    </div>
+    <div class="slide-foot"><span>Xem file: <code>.github/workflows/ci.yml</code>, <code>Dockerfile</code>, <code>deploy/</code></span><span>20 / 20</span></div>
+  </section>
+
+</main>
+
+<div class="controls">
+  <button class="btn" id="prevBtn">← Trước</button>
+  <div class="progress"><div id="bar"></div></div>
+  <span id="counter" style="font-size:13px;min-width:54px;text-align:center;font-variant-numeric:tabular-nums">1 / 20</span>
+  <button class="btn" id="nextBtn">Sau →</button>
+  <button class="btn" id="gridBtn" title="Danh sách 20 slide (phím G)">☰ Mục lục</button>
+</div>
+
+<div class="overview" id="overview">
+  <div style="max-width:1280px;margin:0 auto;display:flex;justify-content:space-between;align-items:center">
+    <h2 style="margin:0">Mục lục 20 Slides — Smart Farm Backend</h2>
+    <button class="btn" id="closeGrid">Đóng (Esc)</button>
+  </div>
+  <div class="overview-grid" id="overviewGrid"></div>
+</div>
+
+<script>
+  const slides = Array.from(document.querySelectorAll('.slide'));
+  const total = slides.length;
+  let index = Math.max(0, Math.min(total - 1, (parseInt(location.hash.slice(1), 10) || 1) - 1));
+
+  const bar = document.getElementById('bar');
+  const counter = document.getElementById('counter');
+  const overview = document.getElementById('overview');
+  const overviewGrid = document.getElementById('overviewGrid');
+
+  slides.forEach((s, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'thumb';
+    btn.innerHTML = `<small>SLIDE ${String(i + 1).padStart(2, '0')}</small><div>${s.dataset.title || ''}</div>`;
+    btn.onclick = () => { go(i); overview.classList.remove('open'); };
+    overviewGrid.appendChild(btn);
+  });
+
+  function go(next) {
+    index = Math.max(0, Math.min(total - 1, next));
+    slides.forEach((s, i) => s.classList.toggle('active', i === index));
+    Array.from(overviewGrid.children).forEach((b, i) => b.classList.toggle('current', i === index));
+    bar.style.width = `${((index + 1) / total) * 100}%`;
+    counter.textContent = `${index + 1} / ${total}`;
+    history.replaceState(null, '', `#${index + 1}`);
+  }
+
+  document.getElementById('prevBtn').onclick = () => go(index - 1);
+  document.getElementById('nextBtn').onclick = () => go(index + 1);
+  document.getElementById('gridBtn').onclick = () => overview.classList.toggle('open');
+  document.getElementById('closeGrid').onclick = () => overview.classList.remove('open');
+
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { overview.classList.remove('open'); return; }
+    if (e.key.toLowerCase() === 'g') { overview.classList.toggle('open'); return; }
+    if (overview.classList.contains('open')) return;
+    if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); go(index + 1); }
+    else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); go(index - 1); }
+    else if (e.key === 'Home') go(0);
+    else if (e.key === 'End') go(total - 1);
+  });
+
+  go(index);
+</script>
+</body>
+</html>

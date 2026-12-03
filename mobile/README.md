@@ -24,6 +24,10 @@ Báo cáo Excel/PDF, mã QR, nhật ký thao tác và phần cài đặt nằm t
    npx expo start
    ```
    Quét mã QR hiện ra bằng camera (iPhone) hoặc bằng Expo Go (Android).
+
+Đăng nhập Google trên mobile cần các OAuth client ID Android/iOS và development build có scheme `vn.smartfarm.app`; Expo Go chỉ dùng được đăng nhập email/mật khẩu và OTP. Sau khi cấu hình OAuth IDs, tạo development build bằng Expo rồi chạy Expo CLI ở chế độ dev client.
+
+Trên Android, các bước lần đầu là: `npx expo install expo-dev-client`, `npx expo run:android`, sau đó `npx expo start --dev-client --lan`. Google Cloud Console cần Android package name và SHA-1 của khóa build.
 4. Màn hình đăng nhập: **Địa chỉ máy chủ** = `http://<IP-máy-tính>:5153` (ví dụ `http://192.168.1.10:5153`; xem IP bằng `ipconfig` / `ip addr`), rồi đăng nhập bằng tài khoản mẫu, ví dụ `binh.farmer@farmproject.vn` / `Farmer@123`.
 
 Khi đã triển khai lên máy chủ thật, nhập `https://<tên-miền>` thay cho địa chỉ trên.

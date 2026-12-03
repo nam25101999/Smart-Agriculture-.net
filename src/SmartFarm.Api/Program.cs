@@ -29,6 +29,7 @@ if (config.GetValue("Logging:Json", false))
 // ---------- Cấu hình ----------
 builder.Services.Configure<SmartFarmOptions>(config.GetSection(SmartFarmOptions.SectionName));
 builder.Services.Configure<SecurityOptions>(config.GetSection(SecurityOptions.SectionName));
+builder.Services.Configure<GoogleAuthOptions>(config.GetSection(GoogleAuthOptions.SectionName));
 builder.Services.Configure<SmtpOptions>(config.GetSection(SmtpOptions.SectionName));
 builder.Services.Configure<TelegramOptions>(config.GetSection(TelegramOptions.SectionName));
 builder.Services.Configure<UploadOptions>(config.GetSection(UploadOptions.SectionName));
@@ -245,7 +246,10 @@ using (var scope = app.Services.CreateScope())
     if (config.GetValue("Database:MigrateOnStartup", true) && db.Database.IsRelational())
         await db.Database.MigrateAsync();
     if (config.GetValue("SmartFarm:SeedDemoData", false))
+    {
         await DataSeeder.SeedAsync(db);
+        await OperationalDemoSeeder.SeedAsync(db, logger);
+    }
 
     await AdminBootstrapper.EnsureAdminAsync(db,
         config.GetSection(BootstrapOptions.SectionName).Get<BootstrapOptions>() ?? new(), logger);

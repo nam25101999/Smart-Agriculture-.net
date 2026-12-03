@@ -38,6 +38,9 @@ export default function ForgotPasswordPage() {
           <Alert color="leaf" icon={<IconMailCheck size={18} />} title={t('auth.forgotSentTitle')}>
             {t('auth.forgotSentBody')}
           </Alert>
+          <Button component={Link} to={`/reset-password?email=${encodeURIComponent(form.values.email.trim())}`} fullWidth size="md">
+            {t('auth.enterOtp')}
+          </Button>
           <Anchor component={Link} to="/login" ta="center">{t('auth.backToLogin')}</Anchor>
         </Stack>
       ) : (

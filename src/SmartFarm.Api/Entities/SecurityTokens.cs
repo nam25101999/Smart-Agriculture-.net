@@ -18,6 +18,8 @@ public class PasswordResetToken
 
     public DateTime? UsedAt { get; set; }
 
+    public int FailedAttempts { get; set; }
+
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
     public User? User { get; set; }

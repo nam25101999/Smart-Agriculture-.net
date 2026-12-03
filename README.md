@@ -27,6 +27,18 @@ Xem **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)**: Docker + HTTPS hoặc Windows/
 
 ## Chạy nhanh (phát triển)
 
+### Khởi động backend, web và mobile cùng lúc (Windows)
+
+```powershell
+.\start-dev.ps1
+```
+
+Lệnh mở ba cửa sổ riêng. Backend dùng SQL Server Express theo cấu hình hiện có; thêm `-Demo` để chạy không cần SQL Server (dữ liệu demo trong bộ nhớ sẽ mất khi tắt). Cài dependency trước nếu đây là lần chạy đầu: `npm install` trong `frontend/` và `mobile/`. Nhập địa chỉ API được in trong cửa sổ PowerShell vào màn hình đăng nhập mobile.
+
+Ở môi trường Development, backend bổ sung một cụm dữ liệu vận hành gồm 8 nông trại lớn, mỗi nông trại có 10 khu vực, thiết bị IoT, 24 giờ số đo cảm biến, vụ mùa, lịch tưới, cảnh báo và nhật ký. Cụm này chỉ được tạo một lần; các lần khởi động sau không nhân bản dữ liệu.
+
+Để gửi OTP qua Gmail khi chạy local, điền `SMTP_HOST`, `SMTP_PORT=587`, `SMTP_USER` và `SMTP_FROM` trong file `.env` ở thư mục gốc, rồi chạy `.configure-gmail.ps1` để nhập App Password bằng ô nhập ẩn. `start-dev.ps1` nạp cấu hình đó cho backend; khởi động lại backend sau khi cấu hình. Không gửi hoặc commit App Password.
+
 ### Local (SQL Server Express)
 ```powershell
 dotnet run --project src/SmartFarm.Api
@@ -72,6 +84,10 @@ Database__Provider=InMemory SmartFarm__SeedDemoData=true dotnet run --project sr
 Mở http://localhost:5153 và đăng nhập bằng tài khoản mẫu bên dưới. Trên Windows PowerShell, đặt biến bằng `$env:Database__Provider="InMemory"; $env:SmartFarm__SeedDemoData="true"` trước `dotnet run --project src/SmartFarm.Api`.
 
 **Phát triển giao diện** (tự tải lại khi sửa code): chạy API (`dotnet run --project src/SmartFarm.Api`) rồi `cd frontend && npm run dev`, mở http://localhost:5173.
+
+**Google và mã OTP:** màn hình đăng nhập web có nút Google khi đặt `VITE_GOOGLE_CLIENT_ID` trong `frontend/.env.local`. Mobile đọc `EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID` / `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID` / `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` từ `mobile/.env.local`; đăng nhập native cần development build có callback scheme, không chạy trong Expo Go. API cần chấp nhận tất cả client ID tương ứng qua `Google__ClientIds__0..2` (Docker Compose: `GOOGLE_CLIENT_ID`, `GOOGLE_ANDROID_CLIENT_ID`, `GOOGLE_IOS_CLIENT_ID`). Tạo các OAuth client phù hợp trong Google Cloud Console; với Android khai báo package name và SHA-1, với web khai báo Authorized JavaScript origins. Google ID token được kiểm tra tại backend; email đã xác minh từ Gmail/Google Workspace có thể liên kết với tài khoản trùng email.
+
+Quên mật khẩu trên web và mobile sẽ gửi mã OTP 6 chữ số tới email tài khoản, hết hạn sau 10 phút và tối đa 5 lần nhập sai. Để gửi qua Gmail, bật xác minh 2 bước cho tài khoản gửi rồi tạo **App Password**; cấu hình `Smtp__Host=smtp.gmail.com`, `Smtp__Port=587`, `Smtp__UserName`, `Smtp__Password` (App Password) và `Smtp__From`. Không đưa mật khẩu vào Git. Cấu hình qua biến môi trường hoặc file cấu hình cục bộ.
 
 Khi build (`npm run build` hoặc Docker), giao diện được đặt vào `wwwroot/` và API phục vụ luôn: chỉ cần một máy chủ, một tên miền.
 

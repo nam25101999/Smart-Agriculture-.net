@@ -34,6 +34,13 @@ public class LoginRequestDto
     public string Password { get; set; } = string.Empty;
 }
 
+public class GoogleLoginRequestDto
+{
+    [Required]
+    [MaxLength(10000)]
+    public string IdToken { get; set; } = string.Empty;
+}
+
 public class RefreshTokenRequestDto
 {
     [Required]
@@ -135,6 +142,7 @@ public class ResetPasswordDto
     public string Email { get; set; } = string.Empty;
 
     [Required]
+    [RegularExpression(@"^(\d{6}|[A-Za-z0-9_-]{20,128})$", ErrorMessage = "Mã OTP không đúng định dạng")]
     public string Token { get; set; } = string.Empty;
 
     [Required]

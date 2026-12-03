@@ -1,4 +1,4 @@
-import { Alert, Anchor, Button, PasswordInput, Stack, Text } from '@mantine/core';
+import { Alert, Anchor, Button, PasswordInput, Stack, Text, TextInput } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { IconCircleCheck } from '@tabler/icons-react';
 import { useState } from 'react';
@@ -25,8 +25,9 @@ export default function ResetPasswordPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const form = useForm({
-    initialValues: { password: '', confirm: '' },
+    initialValues: { token, password: '', confirm: '' },
     validate: {
+      token: (v) => (/^\d{6}$/.test(v) || /^[A-Za-z0-9_-]{20,128}$/.test(v) ? null : t('auth.invalidOtp')),
       password: passwordRule,
       confirm: (v, values) => (v === values.password ? null : t('auth.passwordMismatch')),
     },
@@ -45,7 +46,7 @@ export default function ResetPasswordPage() {
     }
   }
 
-  if (!email || !token) {
+  if (!email) {
     return (
       <AuthLayout title={t('auth.invalidLinkTitle')}>
         <Text c="dimmed">{t('auth.invalidLinkBody')}</Text>
@@ -64,7 +65,8 @@ export default function ResetPasswordPage() {
       ) : (
         <form onSubmit={form.onSubmit(submit)}>
           <Stack>
-            <PasswordInput label={t('auth.newPassword')} autoComplete="new-password" autoFocus {...form.getInputProps('password')} />
+            <TextInput label={t('auth.otpCode')} inputMode="numeric" maxLength={128} autoComplete="one-time-code" autoFocus {...form.getInputProps('token')} />
+            <PasswordInput label={t('auth.newPassword')} autoComplete="new-password" {...form.getInputProps('password')} />
             <PasswordInput label={t('auth.confirmPassword')} autoComplete="new-password" {...form.getInputProps('confirm')} />
             {error && <Text c="red" fz="sm">{error}</Text>}
             <Button type="submit" loading={busy} size="md">{t('auth.changePasswordBtn')}</Button>

@@ -10,10 +10,19 @@ public class SecurityOptions
 
     public int LockoutMinutes { get; set; } = 15;
 
-    public int PasswordResetTokenMinutes { get; set; } = 30;
+    public int PasswordResetTokenMinutes { get; set; } = 10;
 
-    /// <summary>URL giao diện web, dùng để tạo link đặt lại mật khẩu trong email</summary>
+    public int PasswordResetMaxAttempts { get; set; } = 5;
+
+    /// <summary>URL giao diện web</summary>
     public string FrontendUrl { get; set; } = "http://localhost:3000";
+}
+
+/// <summary>Client IDs cho Google Identity Services và các ứng dụng khách được phép.</summary>
+public class GoogleAuthOptions
+{
+    public const string SectionName = "Google";
+    public string[] ClientIds { get; set; } = [];
 }
 
 /// <summary>Tài khoản Admin đầu tiên được tạo khi CSDL chưa có Admin nào ("Bootstrap")</summary>

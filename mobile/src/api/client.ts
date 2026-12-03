@@ -179,6 +179,33 @@ export async function login(server: string, email: string, password: string) {
   return data.user;
 }
 
+export async function loginWithGoogle(server: string, idToken: string) {
+  await setBaseUrl(server);
+  let res: Response;
+  try {
+    res = await fetch(`${baseUrl}/api/auth/google`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ idToken }),
+    });
+  } catch {
+    throw new ApiError(0, getFormatLang() === 'en' ? 'Cannot reach server. Check network and URL.' : 'Không kết nối được máy chủ. Kiểm tra mạng và địa chỉ máy chủ.');
+  }
+  if (!res.ok) throw await toError(res);
+  const data = (await res.json()) as LoginResponse;
+  await setSession({ token: data.token, refreshToken: data.refreshToken, user: data.user });
+  return data.user;
+}
+
+export async function requestPasswordOtp(server: string, email: string) {
+  await setBaseUrl(server);
+  return api.post('/api/auth/forgot-password', { email });
+}
+
+export async function resetPasswordWithOtp(server: string, email: string, token: string, newPassword: string) {
+  await setBaseUrl(server);
+  return api.post('/api/auth/reset-password', { email, token, newPassword });
+}
+
 export async function register(server: string, fullName: string, email: string, password: string, phoneNumber?: string) {
   await setBaseUrl(server);
   let res: Response;

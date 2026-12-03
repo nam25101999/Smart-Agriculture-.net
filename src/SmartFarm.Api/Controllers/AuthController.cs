@@ -32,6 +32,13 @@ public class AuthController(IAuthService auth) : ControllerBase
     public async Task<ActionResult<LoginResponseDto>> Login(LoginRequestDto dto, CancellationToken ct) =>
         Ok(await auth.LoginAsync(dto, ct));
 
+    /// <summary>Đăng nhập bằng Google ID token đã được Google ký.</summary>
+    [HttpPost("google")]
+    [AllowAnonymous]
+    [EnableRateLimiting("auth")]
+    public async Task<ActionResult<LoginResponseDto>> GoogleLogin(GoogleLoginRequestDto dto, CancellationToken ct) =>
+        Ok(await auth.LoginWithGoogleAsync(dto.IdToken, ct));
+
     /// <summary>Đổi refresh token lấy cặp token mới (refresh token cũ bị thu hồi)</summary>
     [HttpPost("refresh")]
     [AllowAnonymous]
@@ -51,7 +58,7 @@ public class AuthController(IAuthService auth) : ControllerBase
     [HttpGet("me")]
     public async Task<ActionResult<UserResponseDto>> Me(CancellationToken ct) => Ok(await auth.GetProfileAsync(ct));
 
-    /// <summary>Quên mật khẩu: gửi email chứa mã đặt lại (luôn trả 202 để không lộ email tồn tại)</summary>
+    /// <summary>Quên mật khẩu: gửi OTP 6 chữ số (luôn trả 202 để không lộ email tồn tại)</summary>
     [HttpPost("forgot-password")]
     [AllowAnonymous]
     [EnableRateLimiting("auth")]

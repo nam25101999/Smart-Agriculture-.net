@@ -17,6 +17,11 @@ public class User
     [MaxLength(150, ErrorMessage = "Email không được vượt quá 150 ký tự")]
     public string Email { get; set; } = string.Empty;
 
+    /// <summary>Google OIDC subject; stable identifier for Google sign-in.</summary>
+    [JsonIgnore]
+    [MaxLength(255)]
+    public string? GoogleSubject { get; set; }
+
     /// <summary>Hash BCrypt của mật khẩu</summary>
     [JsonIgnore]
     [Required]

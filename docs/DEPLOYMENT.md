@@ -121,6 +121,7 @@ Chưa khai báo `DEPLOY_HOST` thì bước triển khai tự bỏ qua (CI vẫn 
    | `JwtSettings__Secret` | chuỗi ngẫu nhiên ≥ 32 ký tự |
    | `Bootstrap__AdminEmail` / `Bootstrap__AdminPassword` | tài khoản Admin đầu tiên |
    | `Smtp__Host`, `Smtp__UserName`, `Smtp__Password`, `Smtp__From` | máy chủ email |
+   | `Google__ClientIds__0..2` | Google OAuth Client ID loại Web / Android / iOS |
    | `Telegram__BotToken` | token bot Telegram |
    | `Https__Redirect` | `true` |
    | `Uploads__RootPath` | `D:\SmartFarmData\uploads` – **đặt ngoài thư mục publish** để chép bản mới không làm mất ảnh / tài liệu; cấp quyền ghi cho `IIS APPPOOL\<tên pool>` |

@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { getSession, login as apiLogin, logout as apiLogout, onSessionChange, setSession as setSessionStore, type Session } from '../api/client';
+import { getSession, login as apiLogin, loginWithGoogle as apiGoogleLogin, logout as apiLogout, onSessionChange, setSession as setSessionStore, type Session } from '../api/client';
 import type { User } from '../api/types';
 
 interface AuthState {
@@ -9,6 +9,7 @@ interface AuthState {
   isAdmin: boolean;
   updateUser: (u: User) => void;
   login: (email: string, password: string) => Promise<User>;
+  loginWithGoogle: (idToken: string) => Promise<User>;
   logout: () => Promise<void>;
 }
 
@@ -26,6 +27,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     isAdmin: user?.role === 'Admin',
     updateUser: (u: User) => { if (session) setSessionStore({ ...session, user: { ...session.user, ...u } }); },
     login: apiLogin,
+    loginWithGoogle: apiGoogleLogin,
     logout: apiLogout,
   };
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

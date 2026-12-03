@@ -1,4 +1,5 @@
 using System.Net;
+using System.Security.Cryptography;
 using SmartFarm.Api.Common;
 using SmartFarm.Api.Data;
 using SmartFarm.Api.DTOs;
@@ -6,6 +7,7 @@ using SmartFarm.Api.Entities;
 using SmartFarm.Api.Jwt;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using Google.Apis.Auth;
 
 using SmartFarm.Api.Repositories;
 
@@ -15,6 +17,7 @@ public interface IAuthService
 {
     Task<UserResponseDto> RegisterAsync(RegisterRequestDto dto, CancellationToken ct = default);
     Task<LoginResponseDto> LoginAsync(LoginRequestDto dto, CancellationToken ct = default);
+    Task<LoginResponseDto> LoginWithGoogleAsync(string idToken, CancellationToken ct = default);
     Task<LoginResponseDto> RefreshAsync(string refreshToken, CancellationToken ct = default);
     Task LogoutAsync(string refreshToken, CancellationToken ct = default);
     Task<UserResponseDto> GetProfileAsync(CancellationToken ct = default);
@@ -31,6 +34,7 @@ public class AuthService(
     IEmailSender emailSender,
     IOptions<SmartFarmOptions> options,
     IOptions<SecurityOptions> security,
+    IOptions<GoogleAuthOptions> googleOptions,
     ILogger<AuthService> logger) : IAuthService
 {
     private const string InvalidLogin = "Email hoặc mật khẩu không chính xác, hoặc tài khoản đã bị khóa!";
@@ -89,6 +93,65 @@ public class AuthService(
         user.FailedLoginCount = 0;
         user.LockoutEndAt = null;
         user.LastLoginAt = now;
+        return await IssueTokensAsync(user, ct);
+    }
+
+    public async Task<LoginResponseDto> LoginWithGoogleAsync(string idToken, CancellationToken ct = default)
+    {
+        var clientIds = googleOptions.Value.ClientIds.Where(id => !string.IsNullOrWhiteSpace(id)).Distinct().ToArray();
+        if (clientIds.Length == 0)
+            throw new ExternalServiceException("Đăng nhập Google chưa được cấu hình trên máy chủ");
+
+        GoogleJsonWebSignature.Payload profile;
+        try
+        {
+            profile = await GoogleJsonWebSignature.ValidateAsync(idToken,
+                new GoogleJsonWebSignature.ValidationSettings { Audience = clientIds });
+        }
+        catch (InvalidJwtException)
+        {
+            throw new UnauthorizedException("Phiên đăng nhập Google không hợp lệ hoặc đã hết hạn");
+        }
+
+        if (string.IsNullOrWhiteSpace(profile.Subject) || string.IsNullOrWhiteSpace(profile.Email) || !profile.EmailVerified)
+            throw new UnauthorizedException("Google chưa xác minh địa chỉ email của tài khoản này");
+
+        var email = Normalize(profile.Email);
+        var user = await uow.Users.Query().FirstOrDefaultAsync(u => u.GoogleSubject == profile.Subject, ct);
+        if (user == null)
+        {
+            user = await uow.Users.Query().FirstOrDefaultAsync(u => u.Email == email, ct);
+            if (user != null)
+            {
+                var googleOwnsEmail = email.EndsWith("@gmail.com", StringComparison.OrdinalIgnoreCase) ||
+                                      !string.IsNullOrWhiteSpace(profile.HostedDomain);
+                if (!googleOwnsEmail || (user.GoogleSubject != null && user.GoogleSubject != profile.Subject))
+                    throw new ConflictException("Email đã có tài khoản. Hãy dùng phương thức đăng nhập hiện tại của tài khoản đó.");
+
+                user.GoogleSubject = profile.Subject;
+            }
+            else
+            {
+                user = new User
+                {
+                    FullName = string.IsNullOrWhiteSpace(profile.Name) ? email.Split('@')[0] : profile.Name.Trim(),
+                    Email = email,
+                    Password = BCrypt.Net.BCrypt.HashPassword(SecurityHelper.GenerateToken(48)),
+                    GoogleSubject = profile.Subject,
+                    Role = Roles.Farmer,
+                    IsActive = true,
+                    CreatedAt = DateTime.UtcNow
+                };
+                uow.Users.Add(user);
+            }
+        }
+
+        if (!user.IsActive)
+            throw new UnauthorizedException("Tài khoản đã bị khóa");
+
+        user.LastLoginAt = DateTime.UtcNow;
+        user.FailedLoginCount = 0;
+        user.LockoutEndAt = null;
         return await IssueTokensAsync(user, ct);
     }
 
@@ -160,23 +223,28 @@ public class AuthService(
             return;
         }
 
-        var raw = SecurityHelper.GenerateToken(32);
+        var now = DateTime.UtcNow;
+        var previousCodes = await uow.PasswordResetTokens.Query()
+            .Where(t => t.UserId == user.Id && t.UsedAt == null && t.ExpiresAt > now)
+            .ToListAsync(ct);
+        foreach (var previous in previousCodes) previous.UsedAt = now;
+
+        var raw = RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D6");
         uow.PasswordResetTokens.Add(new PasswordResetToken
         {
             UserId = user.Id,
-            TokenHash = SecurityHelper.Sha256(raw),
-            ExpiresAt = DateTime.UtcNow.AddMinutes(security.Value.PasswordResetTokenMinutes)
+            TokenHash = BCrypt.Net.BCrypt.HashPassword(raw),
+            ExpiresAt = now.AddMinutes(security.Value.PasswordResetTokenMinutes)
         });
         await uow.SaveChangesAsync(ct);
 
-        var link = $"{security.Value.FrontendUrl.TrimEnd('/')}/reset-password?email={Uri.EscapeDataString(user.Email)}&token={Uri.EscapeDataString(raw)}";
         var html = $"<p>Xin chào {WebUtility.HtmlEncode(user.FullName)},</p>" +
-                   $"<p>Bấm vào liên kết sau để đặt lại mật khẩu (hiệu lực {security.Value.PasswordResetTokenMinutes} phút):</p>" +
-                   $"<p><a href=\"{WebUtility.HtmlEncode(link)}\">Đặt lại mật khẩu</a></p>" +
-                   $"<p>Hoặc dùng mã: <code>{raw}</code></p><p>Nếu bạn không yêu cầu, hãy bỏ qua email này.</p>";
+                   $"<p>Mã OTP đặt lại mật khẩu Smart Farm của bạn là: <strong style=\"font-size:24px;letter-spacing:4px\">{raw}</strong></p>" +
+                   $"<p>Mã có hiệu lực trong {security.Value.PasswordResetTokenMinutes} phút và chỉ dùng được một lần.</p>" +
+                   "<p>Nếu bạn không yêu cầu, hãy bỏ qua email này.</p>";
         try
         {
-            await emailSender.SendAsync(user.Email, user.FullName, "Smart Farm - Đặt lại mật khẩu", html, ct);
+            await emailSender.SendAsync(user.Email, user.FullName, "Smart Farm - Mã OTP đặt lại mật khẩu", html, ct);
         }
         catch (Exception ex)
         {
@@ -186,15 +254,30 @@ public class AuthService(
 
     public async Task ResetPasswordAsync(ResetPasswordDto dto, CancellationToken ct = default)
     {
-        var hash = SecurityHelper.Sha256(dto.Token);
-        var token = await uow.PasswordResetTokens.Query().Include(t => t.User)
-            .FirstOrDefaultAsync(t => t.TokenHash == hash, ct);
+        var now = DateTime.UtcNow;
+        var email = Normalize(dto.Email);
+        var codes = await uow.PasswordResetTokens.Query().Include(t => t.User)
+            .Where(t => t.User!.Email == email && t.User.IsActive && t.UsedAt == null &&
+                        t.ExpiresAt > now && t.FailedAttempts < security.Value.PasswordResetMaxAttempts)
+            .OrderByDescending(t => t.CreatedAt)
+            .Take(3)
+            .ToListAsync(ct);
+        var token = codes.FirstOrDefault(t => t.TokenHash.StartsWith("$2", StringComparison.Ordinal)
+            ? BCrypt.Net.BCrypt.Verify(dto.Token, t.TokenHash)
+            : SecurityHelper.HashEquals(t.TokenHash, dto.Token));
 
-        if (token?.User == null || token.UsedAt != null || token.ExpiresAt <= DateTime.UtcNow ||
-            token.User.Email != Normalize(dto.Email) || !token.User.IsActive)
-            throw new BadRequestException("Mã đặt lại mật khẩu không hợp lệ hoặc đã hết hạn");
+        if (token == null)
+        {
+            foreach (var code in codes)
+            {
+                code.FailedAttempts++;
+                if (code.FailedAttempts >= security.Value.PasswordResetMaxAttempts) code.UsedAt = now;
+            }
+            await uow.SaveChangesAsync(ct);
+            throw new BadRequestException("Mã OTP không hợp lệ hoặc đã hết hạn");
+        }
 
-        token.UsedAt = DateTime.UtcNow;
+        token.UsedAt = now;
         token.User.Password = BCrypt.Net.BCrypt.HashPassword(dto.NewPassword);
         token.User.FailedLoginCount = 0;
         token.User.LockoutEndAt = null;

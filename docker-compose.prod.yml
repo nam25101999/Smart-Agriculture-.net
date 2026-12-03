@@ -41,6 +41,9 @@ services:
       Smtp__UserName: "${SMTP_USER}"
       Smtp__Password: "${SMTP_PASSWORD}"
       Smtp__From: "${SMTP_FROM:-noreply@${DOMAIN}}"
+      Google__ClientIds__0: "${GOOGLE_CLIENT_ID:-}"
+      Google__ClientIds__1: "${GOOGLE_ANDROID_CLIENT_ID:-}"
+      Google__ClientIds__2: "${GOOGLE_IOS_CLIENT_ID:-}"
       Telegram__BotToken: "${TELEGRAM_BOT_TOKEN}"
       ReverseProxy__TrustAll: "true"     # API chỉ truy cập được qua Caddy trong mạng nội bộ docker
       Logging__Json: "true"
