@@ -17,7 +17,7 @@ COPY --from=web /src/src/SmartFarm.Api/wwwroot src/SmartFarm.Api/wwwroot
 RUN dotnet publish src/SmartFarm.Api/SmartFarm.Api.csproj -c Release -o /app/publish /p:UseAppHost=false
 
 # ---- 3. Image chạy ----
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
+FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS final
 WORKDIR /app
 ENV ASPNETCORE_URLS=http://+:8080
 EXPOSE 8080
