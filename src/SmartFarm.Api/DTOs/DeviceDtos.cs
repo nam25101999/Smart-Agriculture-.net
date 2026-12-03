@@ -394,3 +394,13 @@ public class AlertCountDto
     public int Warning { get; set; }
     public int Critical { get; set; }
 }
+
+/// <summary>Kết quả xoá dữ liệu cảm biến/cảnh báo của một nông trại</summary>
+public class TelemetryResetResultDto
+{
+    public int SensorDataDeleted { get; set; }
+    public int AlertsDeleted { get; set; }
+    public int ActuatorLogsDeleted { get; set; }
+    public int IrrigationLogsDeleted { get; set; }
+    public int DevicesReset { get; set; }
+}

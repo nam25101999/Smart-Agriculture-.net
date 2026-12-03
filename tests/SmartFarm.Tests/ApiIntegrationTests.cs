@@ -121,7 +121,8 @@ public class ApiIntegrationTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var created = await client.PostAsJsonAsync("/api/iot-devices",
             new { zoneId = zone.GetProperty("id").GetInt32(), deviceCode = "it-esp32", name = "ESP32" });
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
-        var apiKey = (await ReadAsync(created)).GetProperty("apiKey").GetString()!;
+        var createdBody = await ReadAsync(created);
+        var apiKey = createdBody.GetProperty("apiKey").GetString()!;
 
         var device = factory.CreateClient();
         device.DefaultRequestHeaders.Add("X-Device-Code", "IT-ESP32");
@@ -140,6 +141,16 @@ public class ApiIntegrationTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var bytes = await csv.Content.ReadAsByteArrayAsync();
         Assert.Equal(0xEF, bytes[0]); // UTF-8 BOM
         Assert.Contains("IT-ESP32", System.Text.Encoding.UTF8.GetString(bytes));
+
+        // Xoá dữ liệu: số đo biến mất, thiết bị về Offline
+        var farmId = farm.GetProperty("id").GetInt32();
+        var reset = await ReadAsync(await client.PostAsync($"/api/iot-devices/reset-data?farmId={farmId}", null));
+        Assert.Equal(1, reset.GetProperty("sensorDataDeleted").GetInt32());
+        Assert.Equal(1, reset.GetProperty("devicesReset").GetInt32());
+        var after = await client.GetStringAsync($"/api/sensor-data/export?zoneId={zone.GetProperty("id").GetInt32()}");
+        Assert.DoesNotContain("IT-ESP32", after);
+        var dev = await ReadAsync(await client.GetAsync($"/api/iot-devices/{createdBody.GetProperty("device").GetProperty("id").GetInt32()}"));
+        Assert.Equal(JsonValueKind.Null, dev.GetProperty("lastPingAt").ValueKind);
     }
 
     private static MultipartFormDataContent UploadForm(string ownerType, int ownerId, byte[] content, string fileName,

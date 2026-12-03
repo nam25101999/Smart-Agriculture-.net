@@ -245,7 +245,7 @@ using (var scope = app.Services.CreateScope())
     if (config.GetValue("Database:MigrateOnStartup", true) && db.Database.IsRelational())
         await db.Database.MigrateAsync();
     if (config.GetValue("SmartFarm:SeedDemoData", false))
-        await DataSeeder.SeedAsync(db);
+        await DataSeeder.SeedAsync(db, config.GetValue("SmartFarm:SeedDemoTelemetry", false));
 
     await AdminBootstrapper.EnsureAdminAsync(db,
         config.GetSection(BootstrapOptions.SectionName).Get<BootstrapOptions>() ?? new(), logger);

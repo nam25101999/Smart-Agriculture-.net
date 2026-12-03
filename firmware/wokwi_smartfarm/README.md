@@ -30,6 +30,16 @@ Lấy khoá: đăng nhập web → **Mô phỏng IoT** → chọn `DEV-A1-002` �
 
 Thiết bị của riêng bạn: tạo thiết bị loại **Gateway** (vừa đo vừa điều khiển), rồi thêm bơm/van/quạt/đèn vào thiết bị đó với kênh 1–4.
 
+### Xoá dữ liệu giả trước khi demo
+
+Từ bản này, dữ liệu mẫu **không còn** số đo và cảnh báo giả: thiết bị bắt đầu ở trạng thái Offline và chỉ có dữ liệu khi ESP32 (thật hoặc Wokwi) gửi lên. Muốn có lại dữ liệu giả để xem giao diện, đặt `SmartFarm:SeedDemoTelemetry=true`.
+
+CSDL đã có dữ liệu giả từ trước: vào trang nông trại → tab **Thiết bị** → **Xoá dữ liệu cảm biến**. Thao tác này xoá mọi số đo, cảnh báo, nhật ký bật/tắt và nhật ký tưới của nông trại, tắt thiết bị chấp hành, đưa thiết bị về Offline và đặt lại thời gian chờ của luật tự động. Hoặc gọi API:
+
+```bash
+curl -X POST "https://<máy-chủ>/api/iot-devices/reset-data?farmId=1" -H "Authorization: Bearer <token>"
+```
+
 ## 3. Tạo dự án trên Wokwi
 
 1. Vào [wokwi.com](https://wokwi.com) → **New Project** → **ESP32**.

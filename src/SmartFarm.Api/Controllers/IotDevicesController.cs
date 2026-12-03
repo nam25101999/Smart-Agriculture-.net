@@ -39,6 +39,15 @@ public class IotDevicesController(IIotDeviceService devices) : ControllerBase
     public async Task<ActionResult<DeviceCredentialsDto>> RegenerateKey(int id, CancellationToken ct) =>
         Ok(await devices.RegenerateKeyAsync(id, ct));
 
+    /// <summary>
+    /// Xoá toàn bộ số đo cảm biến, cảnh báo, nhật ký bật/tắt và nhật ký tưới của một nông trại;
+    /// tắt mọi thiết bị chấp hành và đưa thiết bị về Offline. Dùng để bỏ dữ liệu mẫu trước khi nối thiết bị thật.
+    /// Chỉ chủ nông trại, Admin hoặc Manager.
+    /// </summary>
+    [HttpPost("reset-data")]
+    public async Task<ActionResult<TelemetryResetResultDto>> ResetData([FromQuery] int farmId, CancellationToken ct) =>
+        Ok(await devices.ResetTelemetryAsync(farmId, ct));
+
     /// <summary>Xóa thiết bị IoT</summary>
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id, CancellationToken ct)

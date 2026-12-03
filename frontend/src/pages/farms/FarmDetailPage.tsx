@@ -4,14 +4,14 @@ import {
 import { useForm } from '@mantine/form';
 import { useDisclosure } from '@mantine/hooks';
 import {
-  IconDeviceDesktopAnalytics, IconDots, IconEdit, IconFiles, IconKey, IconLayoutDashboard, IconLogout, IconMapPin, IconPlus,
+  IconDatabaseOff, IconDeviceDesktopAnalytics, IconDots, IconEdit, IconFiles, IconKey, IconLayoutDashboard, IconLogout, IconMapPin, IconPlus,
   IconTrash, IconUserPlus, IconUsers, IconVectorTriangle,
 } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../../api/client';
-import type { DeviceCredentials, Farm, FarmMember, FarmRole, FarmSummary, IotDevice, Paged, Zone } from '../../api/types';
+import type { DeviceCredentials, Farm, FarmMember, FarmRole, FarmSummary, IotDevice, Paged, TelemetryResetResult, Zone } from '../../api/types';
 import { useAuth } from '../../auth/AuthContext';
 import { FileGallery } from '../../components/FileGallery';
 import { MetricGrid } from '../../components/MetricGrid';
@@ -219,6 +219,14 @@ function DevicesTab({ farmId, canManageFarm }: { farmId: number; canManageFarm: 
     onSuccess: () => { notifySuccess(t('devices.deletedMsg')); void qc.invalidateQueries({ queryKey: ['devices'] }); },
     onError: (e) => notifyError(e),
   });
+  const resetData = useMutation({
+    mutationFn: () => api.post<TelemetryResetResult>(`/api/iot-devices/reset-data?farmId=${farmId}`),
+    onSuccess: (r) => {
+      notifySuccess(t('devices.resetDone', { readings: r.sensorDataDeleted, alerts: r.alertsDeleted }));
+      void qc.invalidateQueries();
+    },
+    onError: (e) => notifyError(e),
+  });
 
   return (
     <Card>
@@ -228,7 +236,14 @@ function DevicesTab({ farmId, canManageFarm }: { farmId: number; canManageFarm: 
           <Text fz="xs" c="dimmed">{t('devices.desc')}</Text>
         </div>
         {canManageFarm && (
-          <Button size="xs" leftSection={<IconPlus size={14} />} onClick={() => setEditing(null)} disabled={!zones.data?.items.length}>{t('devices.add')}</Button>
+          <Group gap="xs">
+            <Button size="xs" variant="default" color="red" leftSection={<IconDatabaseOff size={14} />} loading={resetData.isPending}
+              disabled={!devices.data?.items.length}
+              onClick={() => confirmAction(t('devices.resetTitle'), t('devices.resetMsg'), t('devices.resetConfirm'), () => resetData.mutate(), 'red')}>
+              {t('devices.reset')}
+            </Button>
+            <Button size="xs" leftSection={<IconPlus size={14} />} onClick={() => setEditing(null)} disabled={!zones.data?.items.length}>{t('devices.add')}</Button>
+          </Group>
         )}
       </Group>
       <QueryView query={devices}>
