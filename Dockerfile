@@ -8,7 +8,7 @@ COPY frontend/ ./
 RUN npm run build
 
 # ---- 2. Build API ----
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 WORKDIR /src
 COPY src/SmartFarm.Api/SmartFarm.Api.csproj src/SmartFarm.Api/
 RUN dotnet restore src/SmartFarm.Api/SmartFarm.Api.csproj
