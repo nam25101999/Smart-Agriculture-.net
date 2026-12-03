@@ -1,0 +1,41 @@
+flowchart TB
+    Req(["Yêu cầu HTTP"]) --> MW
+
+    subgraph MW["Middleware (Program.cs)"]
+        direction LR
+        M1["Xử lý lỗi<br/>ProblemDetails"] --> M2["Header bảo mật"] --> M3["Static files<br/>wwwroot, uploads"] --> M4["CORS"] --> M5["Rate limit<br/>auth · public · device"] --> M6["JWT<br/>Authentication"] --> M7["Authorization"]
+    end
+
+    MW --> C
+
+    subgraph C["Controllers (22)"]
+        direction LR
+        C1["Auth, Users"]
+        C2["Farms, Members,<br/>Zones, Crops"]
+        C3["IotDevices, Actuators,<br/>SensorData, DeviceGateway"]
+        C4["Seasons, Activities,<br/>Harvests, Trace"]
+        C5["Rules, Schedules,<br/>Alerts, Reports, Files,<br/>Dashboard, AuditLogs"]
+    end
+
+    C --> S
+
+    subgraph S["Services (nghiệp vụ)"]
+        direction LR
+        A["AccessService<br/>lọc theo quyền"]
+        P["SensorProcessing<br/>ThresholdEvaluator<br/>AlertRaiser"]
+        I["IrrigationEngine<br/>ActuatorControl"]
+        O["Report, Traceability,<br/>File, Auth, ..."]
+    end
+
+    S --> U
+
+    subgraph U["Truy cập dữ liệu"]
+        UOW["IUnitOfWork<br/>SaveChangesAsync = 1 giao dịch"]
+        R["Repository&lt;T&gt;<br/>User, Farm, SensorData,<br/>HarvestRecord riêng"]
+        UOW --- R
+    end
+
+    U --> EF["EF Core<br/>AppDbContext"] --> DB[("SQL Server<br/>hoặc InMemory khi test")]
+
+    S --> N["RealtimeNotifier<br/>→ SignalR"]
+    S --> Q["NotificationQueue<br/>→ NotificationWorker"]

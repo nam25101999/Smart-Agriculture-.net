@@ -1,0 +1,25 @@
+sequenceDiagram
+    autonumber
+    participant P as SensorProcessing /<br/>DeviceHealthService
+    participant Q as NotificationQueue<br/>(Channel trong bộ nhớ)
+    participant W as NotificationWorker
+    participant N as NotificationDispatcher
+    participant DB as CSDL
+    participant M as SMTP
+    participant T as Telegram
+
+    P-)Q: Enqueue(alertId)
+    W->>Q: ReadAllAsync (chờ liên tục)
+    Q-->>W: alertId
+    W->>N: DispatchAlertAsync(alertId)
+    N->>DB: Lấy cảnh báo + người nhận<br/>(IsActive, NotifyMinSeverity ≤ mức cảnh báo)
+    loop Mỗi người nhận
+        opt NotifyByEmail và đã cấu hình SMTP
+            N->>M: Gửi email HTML
+            N->>DB: NotificationLog (Email, thành công/lỗi)
+        end
+        opt Có TelegramChatId và đã cấu hình bot
+            N->>T: sendMessage
+            N->>DB: NotificationLog (Telegram, thành công/lỗi)
+        end
+    end

@@ -2,6 +2,8 @@
 
 ASP.NET Core (.NET 10) + EF Core + SQL Server. Quản lý nông trại, thiết bị IoT, cảnh báo môi trường, tự động hóa tưới tiêu, vụ mùa, thu hoạch và báo cáo; có realtime qua SignalR.
 
+> **Sơ đồ hệ thống:** 21 sơ đồ (kiến trúc, use case, ERD, luồng xử lý, trạng thái, mạch ESP32) trong [`docs/diagrams`](docs/diagrams/README.md).
+
 ## Tính năng
 
 | Nhóm | Mô tả |

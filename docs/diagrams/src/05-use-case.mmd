@@ -1,0 +1,54 @@
+flowchart TB
+    Viewer(["👤 Người xem<br/>Viewer"])
+    Worker(["👤 Nhân công<br/>Worker"])
+    Owner(["👤 Chủ trại<br/>Owner"])
+    Manager(["👤 Manager"])
+    Admin(["👤 Admin"])
+    Device(["📟 Thiết bị IoT"])
+    Guest(["👤 Khách hàng"])
+    Clock(["⏱ Bộ hẹn giờ"])
+
+    Worker -. "kế thừa" .-> Viewer
+    Owner -. "kế thừa" .-> Worker
+    Manager -. "là Owner của<br/>mọi nông trại" .-> Owner
+    Admin -. "kế thừa" .-> Manager
+
+    subgraph V["Xem"]
+        direction LR
+        UV1(["Xem số đo, biểu đồ realtime"])
+        UV2(["Xem cảnh báo, vụ mùa, thu hoạch"])
+    end
+    subgraph W["Vận hành"]
+        direction LR
+        UW1(["Bật/tắt bơm, quạt, đèn, tưới thủ công"])
+        UW2(["Ghi công việc, sản lượng thu hoạch"])
+        UW3(["Xử lý cảnh báo"])
+        UW4(["Tạo mã QR truy xuất"])
+    end
+    subgraph O["Quản lý nông trại"]
+        direction LR
+        UO1(["Quản lý khu vực, thành viên"])
+        UO2(["Đăng ký thiết bị, cấp khoá API"])
+        UO3(["Luật tự động, lịch tưới"])
+        UO4(["Thu nhập, chi phí, báo cáo Excel/PDF"])
+    end
+    subgraph M["Toàn hệ thống"]
+        direction LR
+        UM1(["Danh mục cây trồng"])
+        UM2(["Nhật ký thao tác"])
+        UA1(["Quản lý người dùng<br/>(chỉ Admin)"])
+    end
+    subgraph A["Tự động"]
+        direction LR
+        UD1(["Gửi số đo, nhận lệnh"])
+        UT1(["Chạy lịch tưới, tắt hết giờ,<br/>phát hiện mất kết nối"])
+        UG1(["Tra cứu nguồn gốc"])
+    end
+
+    Viewer --> V
+    Worker --> W
+    Owner --> O
+    Manager --> M
+    Device --> UD1
+    Clock --> UT1
+    Guest --> UG1

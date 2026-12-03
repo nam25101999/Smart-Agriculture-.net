@@ -1,0 +1,34 @@
+sequenceDiagram
+    autonumber
+    actor U as Người dùng
+    participant C as Web / App
+    participant A as AuthController
+    participant S as AuthService
+    participant DB as CSDL
+
+    U->>C: Nhập email, mật khẩu
+    C->>A: POST /api/auth/login (rate limit "auth")
+    A->>S: LoginAsync
+    S->>DB: Tìm User theo email
+    alt Đang bị khoá (LockoutEndAt > now)
+        S-->>C: 401 "Tài khoản tạm khoá ... phút"
+    else Sai mật khẩu
+        S->>DB: FailedLoginCount++ (đủ ngưỡng → đặt LockoutEndAt)
+        S-->>C: 401
+    else Đúng
+        S->>DB: Reset bộ đếm, LastLoginAt, lưu RefreshToken (băm SHA-256)
+        S-->>C: accessToken (JWT) + refreshToken
+    end
+
+    Note over C: Gọi API kèm Authorization: Bearer JWT
+
+    C->>A: POST /api/auth/refresh khi JWT hết hạn
+    A->>S: RefreshAsync(token)
+    S->>DB: Tìm token theo băm
+    alt Token đã bị thu hồi (dùng lại)
+        S->>DB: Thu hồi TẤT CẢ refresh token của user
+        S-->>C: 401 → đăng nhập lại
+    else Hợp lệ
+        S->>DB: Thu hồi token cũ, tạo token mới
+        S-->>C: JWT mới + refresh token mới
+    end

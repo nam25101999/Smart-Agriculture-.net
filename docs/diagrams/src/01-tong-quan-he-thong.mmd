@@ -1,0 +1,43 @@
+flowchart LR
+    subgraph Users["Người dùng"]
+        direction TB
+        Web["Web React<br/>(trình duyệt)"]
+        Mobile["App React Native<br/>(Expo)"]
+    end
+    Guest["Khách hàng<br/>quét mã QR"]
+
+    subgraph Field["Thiết bị hiện trường"]
+        direction TB
+        ESP["ESP32 / Raspberry Pi<br/>cảm biến + relay"]
+        Wokwi["ESP32 ảo (Wokwi)"]
+        Sim["Trang Mô phỏng IoT"]
+    end
+
+    subgraph Server["Máy chủ Smart Farm · ASP.NET Core .NET 10"]
+        direction TB
+        API["REST API /api/*<br/>+ web tĩnh wwwroot"]
+        Hub["SignalR /hubs/farm<br/>sự kiện realtime"]
+        GW["Cổng thiết bị<br/>/api/device-gateway"]
+        Trace["Trang truy xuất<br/>/trace/{code}"]
+        Jobs["Tác vụ nền<br/>lịch tưới · giám sát · thông báo"]
+    end
+
+    subgraph Store["Lưu trữ"]
+        direction TB
+        DB[("SQL Server")]
+        Files[("uploads<br/>ảnh, tài liệu")]
+    end
+
+    subgraph Ext["Dịch vụ ngoài"]
+        direction TB
+        Meteo["Open-Meteo<br/>dự báo mưa"]
+        Tele["Telegram Bot"]
+        Smtp["SMTP email"]
+    end
+
+    Users -- "HTTPS + JWT" --> API
+    Users <-. "WebSocket" .-> Hub
+    Field -- "HTTPS<br/>mã thiết bị + khoá API" --> GW
+    Guest -- "HTTPS" --> Trace
+    Server --> Store
+    Jobs --> Ext

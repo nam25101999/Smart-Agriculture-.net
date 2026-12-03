@@ -1,0 +1,16 @@
+flowchart TD
+    In(["Số đo mới của khu vực Z"]) --> Rules["Lấy luật IsEnabled của Z"]
+    Rules --> Each{"Còn luật?"}
+    Each -- "Hết" --> Save(["SaveChanges, đẩy realtime,<br/>trả commands cho thiết bị"])
+    Each -- "Còn" --> Val{"Số đo có chỉ số<br/>mà luật dùng?"}
+    Val -- "Không" --> Each
+    Val -- "Có" --> Cmp{"giá trị (>, ≥, <, ≤) ngưỡng?"}
+    Cmp -- "Không" --> Each
+    Cmp -- "Có" --> Cool{"Còn trong thời gian chờ?<br/>LastTriggeredAt + Cooldown > now"}
+    Cool -- "Có" --> Each
+    Cool -- "Không" --> Same{"Relay đã ở trạng thái đích?"}
+    Same -- "Có" --> Each
+    Same -- "Không" --> Act["Bật/tắt relay<br/>AutoOffAt = now + DurationMinutes<br/>ActuatorLog (Automation, lý do)"]
+    Act --> Irr{"Bật bơm hoặc van?"}
+    Irr -- "Có" --> Log["Thêm IrrigationLog"] --> Upd
+    Irr -- "Không" --> Upd["LastTriggeredAt = now"] --> Each

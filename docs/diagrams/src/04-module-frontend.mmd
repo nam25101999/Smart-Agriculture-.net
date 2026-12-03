@@ -1,0 +1,35 @@
+flowchart LR
+    subgraph Public["Không cần đăng nhập"]
+        L["/ hoặc /gioi-thieu<br/>Trang giới thiệu"]
+        Login["/login"]
+        Reg["/register"]
+        FP["/forgot-password<br/>/reset-password"]
+        TR["/trace/{code}<br/>Truy xuất QR"]
+    end
+
+    subgraph App["Web sau khi đăng nhập"]
+        Dash["/ Tổng quan"]
+        Farms["/farms"] --> FarmD["/farms/:id<br/>khu vực, thiết bị,<br/>thành viên, file"]
+        FarmD --> ZoneD["/zones/:id<br/>biểu đồ, bơm/quạt,<br/>luật, lịch tưới"]
+        Seasons["/seasons"] --> SeasonD["/seasons/:id<br/>công việc, thu hoạch, QR"]
+        Harv["/harvests"]
+        Alerts["/alerts"]
+        Rep["/reports<br/>Excel, PDF"]
+        Crops["/crops"]
+        Simu["/simulator<br/>web · Wokwi"]
+        Prof["/profile"]
+        Audit["/audit<br/>Admin, Manager"]
+        UsersP["/users<br/>Admin"]
+    end
+
+    subgraph Mob["App mobile"]
+        MLogin["Login"] --> MDash["Dashboard"]
+        MDash --> MFarms["Farms"] --> MZone["Zone"]
+        MFarms --> MMembers["FarmMembers"]
+        MDash --> MSeasons["Seasons"] --> MSeasonD["SeasonDetail"]
+        MDash --> MAlerts["Alerts"]
+        MDash --> MAcc["Account"]
+    end
+
+    Login --> Dash
+    Reg --> Dash

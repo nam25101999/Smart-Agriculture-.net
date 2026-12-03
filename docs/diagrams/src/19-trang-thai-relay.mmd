@@ -1,0 +1,10 @@
+stateDiagram-v2
+    direction LR
+    state "Tắt" as Tat
+    state "Bật có hẹn giờ" as BatHen
+    state "Bật liên tục" as Bat
+    [*] --> Tat
+    Tat --> BatHen: Bật có thời lượng
+    Tat --> Bat: Bật không thời lượng
+    BatHen --> Tat: Hết giờ / tắt
+    Bat --> Tat: Tắt

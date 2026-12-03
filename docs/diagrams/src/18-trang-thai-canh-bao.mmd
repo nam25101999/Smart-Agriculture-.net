@@ -1,0 +1,9 @@
+stateDiagram-v2
+    direction LR
+    state "Chưa xử lý" as Moi
+    state "Đã xử lý" as Xong
+    [*] --> Moi: Vượt ngưỡng cây trồng<br/>hoặc mất kết nối
+    Moi --> Xong: Người dùng xử lý
+    Moi --> Xong: Thiết bị kết nối lại
+    Xong --> [*]
+    Moi --> [*]: Xoá dữ liệu cảm biến
