@@ -2,8 +2,10 @@ import { Badge, Button, Card, Group, SegmentedControl, Select, Stack, Text } fro
 import { IconCheck, IconChecks } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
 import type { Alert, Paged } from '../api/types';
+import { AlertDetailModal } from '../components/AlertDetailModal';
 import { confirmAction, EmptyState, PageHeader, Pager, QueryView } from '../components/ui';
 import { useI18n } from '../i18n/I18nContext';
 import { fmtDateTime, getLabels, severityColor, timeAgo } from '../lib/format';
@@ -19,6 +21,10 @@ export default function AlertsPage() {
   const [farmId, setFarmId] = useState<string | null>(null);
   const [page, setPage] = useState(1);
   const farms = useFarms();
+  // ?id=… mở chi tiết cảnh báo (dùng khi bấm từ chuông thông báo)
+  const [params, setParams] = useSearchParams();
+  const openId = Number(params.get('id')) || null;
+  const openAlert = (id: number | null) => setParams(id ? { id: String(id) } : {}, { replace: !id });
   const q = useQuery({
     queryKey: ['alerts', resolved, severity, farmId, page],
     queryFn: () => api.get<Paged<Alert>>('/api/alerts', {
@@ -54,7 +60,8 @@ export default function AlertsPage() {
         ) : (
           <Stack gap="sm">
             {data.items.map((a) => (
-              <Card key={a.id} padding="md" style={{ borderLeft: `4px solid var(--mantine-color-${severityColor[a.severity]}-6)` }}>
+              <Card key={a.id} padding="md" onClick={() => openAlert(a.id)}
+                style={{ borderLeft: `4px solid var(--mantine-color-${severityColor[a.severity]}-6)`, cursor: 'pointer' }}>
                 <Group justify="space-between" wrap="nowrap" align="flex-start">
                   <Stack gap={4} style={{ minWidth: 0 }}>
                     <Group gap="xs">
@@ -67,7 +74,7 @@ export default function AlertsPage() {
                   </Stack>
                   {!a.isResolved && (
                     <Button size="xs" variant="light" leftSection={<IconCheck size={14} />} loading={resolve.isPending && resolve.variables === a.id}
-                      onClick={() => resolve.mutate(a.id)}>{t('alerts.markResolved')}</Button>
+                      onClick={(e) => { e.stopPropagation(); resolve.mutate(a.id); }}>{t('alerts.markResolved')}</Button>
                   )}
                 </Group>
               </Card>
@@ -76,6 +83,8 @@ export default function AlertsPage() {
           </Stack>
         )}
       </QueryView>
+      <AlertDetailModal alertId={openId} onClose={() => openAlert(null)} resolving={resolve.isPending}
+        onResolve={(id) => resolve.mutate(id, { onSuccess: () => { qc.invalidateQueries({ queryKey: ['alert', id] }); openAlert(null); } })} />
     </>
   );
 }

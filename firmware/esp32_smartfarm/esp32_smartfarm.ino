@@ -17,12 +17,29 @@
 #include <DHT.h>
 
 // ======== CẤU HÌNH ========
-const char* WIFI_SSID     = "YOUR_WIFI";
-const char* WIFI_PASSWORD = "YOUR_WIFI_PASSWORD";
-const char* SERVER_URL    = "https://farm.example.com";     // không có dấu / ở cuối
-const char* DEVICE_CODE   = "DEV-A1-001";                    // mã đã đăng ký trên server
-const char* DEVICE_KEY    = "PASTE_API_KEY_HERE";            // khóa API nhận khi đăng ký thiết bị
-const char* FIRMWARE      = "esp32-1.0.0";
+// Giá trị thật (Wi-Fi, khóa API) đặt trong config.h – file này KHÔNG commit (xem config.example.h).
+#if __has_include("config.h")
+#include "config.h"
+#endif
+#ifndef WIFI_SSID
+#define WIFI_SSID      "YOUR_WIFI"
+#endif
+#ifndef WIFI_PASSWORD
+#define WIFI_PASSWORD  "YOUR_WIFI_PASSWORD"
+#endif
+#ifndef SERVER_URL
+#define SERVER_URL     "https://farm.example.com"   // không có dấu / ở cuối
+#endif
+#ifndef DEVICE_CODE
+#define DEVICE_CODE    "DEV-A1-001"                 // mã đã đăng ký trên server
+#endif
+#ifndef DEVICE_KEY
+#define DEVICE_KEY     "PASTE_API_KEY_HERE"         // khóa API nhận khi đăng ký thiết bị
+#endif
+#ifndef TELEMETRY_SECONDS
+#define TELEMETRY_SECONDS 60
+#endif
+const char* FIRMWARE = "esp32-1.0.0";
 
 #define DHT_PIN        4
 #define DHT_TYPE       DHT22
@@ -36,13 +53,14 @@ const int RELAY_GPIOS[]    = { 26, 27, 25, 33 };
 const int RELAY_COUNT      = 4;
 const bool RELAY_ACTIVE_LOW = true; // đa số module relay kích mức thấp
 
-const unsigned long TELEMETRY_INTERVAL_MS = 60UL * 1000;
+const unsigned long TELEMETRY_INTERVAL_MS = TELEMETRY_SECONDS * 1000UL;
 const unsigned long COMMAND_POLL_MS       = 10UL * 1000;  // hỏi lệnh nhanh hơn để bật/tắt tay phản hồi sớm
 const unsigned long FAILSAFE_MS           = 5UL * 60 * 1000;
 // ==========================
 
 DHT dht(DHT_PIN, DHT_TYPE);
 unsigned long lastTelemetry = 0, lastPoll = 0, lastServerOk = 0;
+bool firstTelemetry = true;
 
 void setRelay(int index, bool on) {
   digitalWrite(RELAY_GPIOS[index], (on ^ RELAY_ACTIVE_LOW) ? HIGH : LOW);
@@ -61,14 +79,18 @@ void applyCommands(JsonArrayConst commands) {
   }
 }
 
-int request(const char* method, const char* path, const String& body, JsonDocument& response) {
-  if (WiFi.status() != WL_CONNECTED) return -1;
-  WiFiClientSecure secure;
-  secure.setInsecure(); // TODO production: dùng secure.setCACert(rootCA) để xác thực chứng chỉ
-  HTTPClient http;
+// Giữ một kết nối TLS dùng lại cho mọi request (keep-alive): bắt tay TLS rất nặng với ESP32,
+// tạo mới mỗi lần dễ lỗi/timeout (nhất là khi mô phỏng trên Wokwi).
+WiFiClientSecure secureClient;
+WiFiClient plainClient;
+HTTPClient http;
+
+int requestOnce(const char* method, const char* path, const String& body, JsonDocument& response) {
   String url = String(SERVER_URL) + path;
-  if (url.startsWith("https")) http.begin(secure, url); else http.begin(url);
-  http.setTimeout(10000);
+  bool ok = url.startsWith("https") ? http.begin(secureClient, url) : http.begin(plainClient, url);
+  if (!ok) return -1;
+  http.setReuse(true);
+  http.setTimeout(15000);
   http.addHeader("Content-Type", "application/json");
   http.addHeader("X-Device-Code", DEVICE_CODE);
   http.addHeader("X-Device-Key", DEVICE_KEY);
@@ -76,10 +98,20 @@ int request(const char* method, const char* path, const String& body, JsonDocume
   if (code == 200) {
     deserializeJson(response, http.getString());
     lastServerOk = millis();
-  } else {
-    Serial.printf("[HTTP] %s %s -> %d\n", method, path, code);
   }
-  http.end();
+  http.end();               // với setReuse(true) kết nối vẫn được giữ cho lần sau
+  return code;
+}
+
+int request(const char* method, const char* path, const String& body, JsonDocument& response) {
+  if (WiFi.status() != WL_CONNECTED) return -1;
+  int code = requestOnce(method, path, body, response);
+  if (code < 0) {               // lỗi kết nối (thường do kết nối cũ đã bị đóng): đóng hẳn rồi thử lại 1 lần
+    secureClient.stop();
+    plainClient.stop();
+    code = requestOnce(method, path, body, response);
+  }
+  if (code != 200) Serial.printf("[HTTP] %s %s -> %d\n", method, path, code);
   return code;
 }
 
@@ -122,6 +154,7 @@ void ensureWifi() {
   WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
   for (int i = 0; i < 40 && WiFi.status() != WL_CONNECTED; i++) delay(250);
   if (WiFi.status() == WL_CONNECTED) Serial.println("WiFi: " + WiFi.localIP().toString());
+  else Serial.println("WiFi: chưa kết nối được, thử lại...");
 }
 
 void setup() {
@@ -129,6 +162,8 @@ void setup() {
   for (int i = 0; i < RELAY_COUNT; i++) pinMode(RELAY_GPIOS[i], OUTPUT);
   allRelaysOff();
   dht.begin();
+  secureClient.setInsecure();          // TODO production: secureClient.setCACert(rootCA)
+  secureClient.setHandshakeTimeout(30); // giây
   WiFi.mode(WIFI_STA);
   ensureWifi();
   lastServerOk = millis();
@@ -139,12 +174,13 @@ void loop() {
   unsigned long now = millis();
 
   if (now - lastPoll >= COMMAND_POLL_MS) { lastPoll = now; pollCommands(); }
-  if (now - lastTelemetry >= TELEMETRY_INTERVAL_MS) { lastTelemetry = now; sendTelemetry(); }
+  if (firstTelemetry || now - lastTelemetry >= TELEMETRY_INTERVAL_MS) { firstTelemetry = false; lastTelemetry = now; sendTelemetry(); }
 
-  if (now - lastServerOk > FAILSAFE_MS) {
+  // Đọc lại millis(): lastServerOk có thể vừa được cập nhật sau `now` ở trên (phép trừ unsigned sẽ tràn).
+  if (millis() - lastServerOk > FAILSAFE_MS) {
     allRelaysOff();
     Serial.println("FAILSAFE: mất kết nối server, đã tắt toàn bộ relay");
-    lastServerOk = now; // in lại thông báo sau mỗi chu kỳ failsafe
+    lastServerOk = millis(); // in lại thông báo sau mỗi chu kỳ failsafe
   }
   delay(200);
 }

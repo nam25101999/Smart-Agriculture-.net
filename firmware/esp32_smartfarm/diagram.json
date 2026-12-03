@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "author": "Smart Farm",
+  "editor": "wokwi",
+  "parts": [
+    { "type": "board-esp32-devkit-c-v4", "id": "esp", "top": 0, "left": 0, "attrs": {} },
+    { "type": "wokwi-dht22", "id": "dht", "top": -105.3, "left": -130.2, "attrs": { "temperature": "29.5", "humidity": "72" } },
+    { "type": "wokwi-potentiometer", "id": "soil", "top": 140, "left": -170, "attrs": {} },
+    { "type": "wokwi-text", "id": "soilLabel", "top": 105, "left": -175, "attrs": { "text": "Độ ẩm đất" } },
+    { "type": "wokwi-led", "id": "led1", "top": -70, "left": 220, "attrs": { "color": "blue", "label": "CH1 Bơm" } },
+    { "type": "wokwi-led", "id": "led2", "top": -70, "left": 270, "attrs": { "color": "green", "label": "CH2" } },
+    { "type": "wokwi-led", "id": "led3", "top": -70, "left": 320, "attrs": { "color": "yellow", "label": "CH3" } },
+    { "type": "wokwi-led", "id": "led4", "top": -70, "left": 370, "attrs": { "color": "red", "label": "CH4" } },
+    { "type": "wokwi-resistor", "id": "r1", "top": 40, "left": 200, "rotate": 90, "attrs": { "value": "220" } },
+    { "type": "wokwi-resistor", "id": "r2", "top": 40, "left": 250, "rotate": 90, "attrs": { "value": "220" } },
+    { "type": "wokwi-resistor", "id": "r3", "top": 40, "left": 300, "rotate": 90, "attrs": { "value": "220" } },
+    { "type": "wokwi-resistor", "id": "r4", "top": 40, "left": 350, "rotate": 90, "attrs": { "value": "220" } }
+  ],
+  "connections": [
+    [ "esp:TX", "$serialMonitor:RX", "", [] ],
+    [ "esp:RX", "$serialMonitor:TX", "", [] ],
+    [ "dht:VCC", "esp:3V3", "red", [] ],
+    [ "dht:GND", "esp:GND.1", "black", [] ],
+    [ "dht:SDA", "esp:4", "green", [] ],
+    [ "soil:VCC", "esp:3V3", "red", [] ],
+    [ "soil:GND", "esp:GND.1", "black", [] ],
+    [ "soil:SIG", "esp:34", "orange", [] ],
+    [ "led1:A", "esp:3V3", "red", [] ],
+    [ "led2:A", "esp:3V3", "red", [] ],
+    [ "led3:A", "esp:3V3", "red", [] ],
+    [ "led4:A", "esp:3V3", "red", [] ],
+    [ "led1:C", "r1:1", "black", [] ],
+    [ "led2:C", "r2:1", "black", [] ],
+    [ "led3:C", "r3:1", "black", [] ],
+    [ "led4:C", "r4:1", "black", [] ],
+    [ "r1:2", "esp:26", "blue", [] ],
+    [ "r2:2", "esp:27", "blue", [] ],
+    [ "r3:2", "esp:25", "blue", [] ],
+    [ "r4:2", "esp:33", "blue", [] ]
+  ],
+  "dependencies": {}
+}

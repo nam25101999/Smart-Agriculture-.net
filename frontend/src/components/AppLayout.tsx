@@ -173,7 +173,7 @@ function AlertBell({ count }: { count: number }) {
           {q.isPending ? <Text p="md" c="dimmed" fz="sm">{t('common.loading')}</Text> : (q.data?.items.length ?? 0) === 0 ? (
             <Text p="md" c="dimmed" fz="sm">{t('nav.noAlerts')}</Text>
           ) : q.data!.items.map((a) => (
-            <UnstyledButton key={a.id} w="100%" px="md" py="sm" onClick={() => { close(); navigate('/alerts'); }}
+            <UnstyledButton key={a.id} w="100%" px="md" py="sm" onClick={() => { close(); navigate(`/alerts?id=${a.id}`); }}
               style={{ borderBottom: '1px solid var(--mantine-color-default-border)' }}>
               <Group gap="xs" wrap="nowrap" align="flex-start">
                 <Badge color={severityColor[a.severity]} size="xs" mt={3}>{a.severity === 'Critical' ? '!' : '•'}</Badge>

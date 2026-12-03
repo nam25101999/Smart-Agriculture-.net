@@ -1,0 +1,4 @@
+# Thư viện cho wokwi.com
+DHT sensor library
+Adafruit Unified Sensor
+ArduinoJson

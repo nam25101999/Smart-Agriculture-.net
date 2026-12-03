@@ -9,3 +9,7 @@ uploads/
 # Bản build giao diện web (npm run build trong frontend/)
 wwwroot/
 ~$*
+
+# Firmware: cấu hình chứa khóa thiết bị và bản build
+firmware/**/config.h
+firmware/**/build/
