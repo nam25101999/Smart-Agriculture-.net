@@ -1,0 +1,37 @@
+sequenceDiagram
+    autonumber
+    participant E as ESP32 / Wokwi
+    participant G as DeviceGatewayController
+    participant D as IotDeviceService
+    participant P as SensorProcessingService
+    participant T as ThresholdEvaluator<br/>+ AlertRaiser
+    participant AC as ActuatorControlService
+    participant DB as CSDL
+    participant H as SignalR FarmHub
+    participant Q as NotificationQueue
+
+    E->>G: POST /api/device-gateway/telemetry<br/>X-Device-Code, X-Device-Key, {temp, hum, soil, ...}
+    G->>D: AuthenticateAsync(code, key)
+    D->>DB: So SHA-256(key) với ApiKeyHash
+    alt Sai mã hoặc khoá
+        G-->>E: 401
+    end
+    G->>P: IngestAsync(device, telemetry)
+    P->>DB: 1. Thêm SensorData
+    P->>P: 2. LastPingAt = now<br/>Offline → Online, đóng cảnh báo mất kết nối
+    P->>DB: Lấy cây trồng của vụ đang Growing/Harvesting
+    P->>T: 3. So với ngưỡng tối ưu của cây
+    T->>DB: Bỏ qua nếu đã có cảnh báo cùng loại chưa xử lý (chống spam)
+    T-->>P: Cảnh báo mới
+    P->>DB: 4. Lấy luật tự động đang bật của khu vực
+    loop Mỗi luật thoả điều kiện, hết thời gian chờ, relay chưa ở trạng thái đích
+        P->>AC: Apply(actuator, bật/tắt, Automation, thời lượng)
+        AC->>DB: IsActive, AutoOffAt, ActuatorLog
+        P->>DB: IrrigationLog (nếu là bơm/van)
+    end
+    P->>DB: SaveChangesAsync (1 giao dịch)
+    P-)H: sensorData, alertCreated, deviceStatusChanged, actuatorChanged
+    P-)Q: Enqueue(alertId)
+    P->>DB: Lệnh cho các relay của thiết bị
+    G-->>E: 200 {sensorDataId, alertsCreated, rulesTriggered, commands[]}
+    E->>E: Bật/tắt relay theo commands[].channelPin

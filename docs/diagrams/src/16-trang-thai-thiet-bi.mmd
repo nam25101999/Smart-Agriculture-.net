@@ -1,0 +1,10 @@
+stateDiagram-v2
+    direction LR
+    [*] --> Offline: Đăng ký
+    Offline --> Online: Heartbeat / số đo
+    Error --> Online: Gửi dữ liệu lại
+    Online --> Offline: Mất tín hiệu quá 10 phút
+    Offline --> Maintenance: Bật bảo trì
+    Online --> Maintenance: Bật bảo trì
+    Maintenance --> Offline: Tắt bảo trì
+    Offline --> [*]: Xoá thiết bị

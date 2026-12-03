@@ -1,0 +1,36 @@
+flowchart LR
+    subgraph S["Cảm biến · nguồn 3V3, GND chung"]
+        direction TB
+        DHT["DHT22<br/>nhiệt độ, độ ẩm KK"]
+        POT["Biến trở<br/>độ ẩm đất 0–100%"]
+        LDR["Cảm biến quang<br/>ánh sáng (lux)"]
+    end
+
+    subgraph ESP["ESP32 DevKit C v4"]
+        direction TB
+        G15["GPIO 15"]
+        G34["GPIO 34 · ADC"]
+        G35["GPIO 35 · ADC"]
+        G26["GPIO 26"]
+        G27["GPIO 27"]
+        G25["GPIO 25"]
+        G33["GPIO 33"]
+        WIFI["Wi-Fi"]
+    end
+
+    subgraph R["Đầu ra · điện trở 220Ω, cực âm về GND"]
+        direction TB
+        L1["LED 1 · Bơm · kênh 1"]
+        L2["LED 2 · Van nhỏ giọt · kênh 2"]
+        L3["LED 3 · Quạt · kênh 3"]
+        L4["LED 4 · Đèn · kênh 4"]
+    end
+
+    DHT -- "SDA" --> G15
+    POT -- "SIG" --> G34
+    LDR -- "AO" --> G35
+    G26 --> L1
+    G27 --> L2
+    G25 --> L3
+    G33 --> L4
+    WIFI -- "HTTPS · số đo 10s, hỏi lệnh 3s" --> API["Smart Farm API<br/>/api/device-gateway"]

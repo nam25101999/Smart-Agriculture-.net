@@ -1,0 +1,20 @@
+flowchart TD
+    Start(["Yêu cầu tới dữ liệu<br/>của nông trại F"]) --> Auth{"Đã đăng nhập<br/>(JWT hợp lệ)?"}
+    Auth -- "Không" --> E401["401 Chưa xác thực"]
+    Auth -- "Có" --> Global{"Vai trò hệ thống<br/>Admin hoặc Manager?"}
+    Global -- "Có" --> OwnerR["Coi như Owner<br/>trên mọi nông trại"]
+    Global -- "Không" --> Own{"Là người tạo F?"}
+    Own -- "Có" --> OwnerR
+    Own -- "Không" --> Mem{"Là thành viên F?"}
+    Mem -- "Không" --> E404["404 Không tìm thấy<br/>(không lộ sự tồn tại)"]
+    Mem -- "Có" --> Role{"Vai trò trong F"}
+    Role -- "Owner" --> OwnerR
+    Role -- "Worker" --> WorkerR["Worker"]
+    Role -- "Viewer" --> ViewerR["Viewer"]
+
+    OwnerR --> P1["✔ Quản lý khu vực, thiết bị, thành viên<br/>✔ Luật tự động, lịch tưới<br/>✔ Thu nhập, chi phí, báo cáo"]
+    OwnerR --> P2
+    WorkerR --> P2["✔ Bật/tắt thiết bị, tưới thủ công<br/>✔ Ghi công việc, sản lượng<br/>✔ Xử lý cảnh báo<br/>✘ Giá bán, chi phí"]
+    WorkerR --> P3
+    ViewerR --> P3["✔ Xem số đo, biểu đồ, cảnh báo<br/>✘ Điều khiển, sửa dữ liệu"]
+    OwnerR --> P3

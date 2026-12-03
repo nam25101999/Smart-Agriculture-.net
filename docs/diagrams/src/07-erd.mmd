@@ -1,0 +1,224 @@
+erDiagram
+    USER ||--o{ FARM : "tạo"
+    USER ||--o{ FARM_MEMBER : "tham gia"
+    FARM ||--o{ FARM_MEMBER : "có"
+    USER ||--o{ REFRESH_TOKEN : "có"
+    USER ||--o{ PASSWORD_RESET_TOKEN : "có"
+    FARM ||--o{ ZONE : "gồm"
+    ZONE ||--o{ IOT_DEVICE : "lắp"
+    IOT_DEVICE ||--o{ ACTUATOR : "điều khiển"
+    ACTUATOR ||--o{ ACTUATOR_LOG : "ghi"
+    IOT_DEVICE |o--o{ SENSOR_DATA : "gửi"
+    ZONE |o--o{ SENSOR_DATA : "thuộc"
+    ZONE ||--o{ ALERT : "phát sinh"
+    IOT_DEVICE |o--o{ ALERT : "liên quan"
+    ZONE ||--o{ AUTOMATION_RULE : "có"
+    ACTUATOR ||--o{ AUTOMATION_RULE : "được điều khiển bởi"
+    ZONE ||--o{ IRRIGATION_SCHEDULE : "có"
+    ZONE ||--o{ IRRIGATION_LOG : "ghi"
+    IRRIGATION_SCHEDULE |o--o{ IRRIGATION_LOG : "sinh"
+    ZONE ||--o{ PLANTING_SEASON : "canh tác"
+    CROP ||--o{ PLANTING_SEASON : "giống"
+    PLANTING_SEASON ||--o{ FARM_ACTIVITY : "công việc"
+    PLANTING_SEASON ||--o{ HARVEST_RECORD : "thu hoạch"
+    ALERT |o--o{ NOTIFICATION_LOG : "đã gửi"
+
+    USER {
+        int Id PK
+        string FullName
+        string Email UK
+        string Password "BCrypt"
+        string Role "Admin, Manager, User"
+        bool IsActive
+        int FailedLoginCount
+        datetime LockoutEndAt
+        bool NotifyByEmail
+        string TelegramChatId
+        enum NotifyMinSeverity
+    }
+    FARM {
+        int Id PK
+        int UserId FK
+        string Name
+        string Location
+        decimal Latitude
+        decimal Longitude
+    }
+    FARM_MEMBER {
+        int Id PK
+        int FarmId FK
+        int UserId FK
+        enum Role "Owner, Worker, Viewer"
+        int AddedByUserId
+    }
+    ZONE {
+        int Id PK
+        int FarmId FK
+        string Name
+        enum ZoneType
+        string SoilType
+        bool IsActive
+    }
+    IOT_DEVICE {
+        int Id PK
+        int ZoneId FK
+        string DeviceCode UK
+        string Name
+        enum DeviceType "SensorStation, ActuatorController, Gateway"
+        enum Status "Offline, Online, Maintenance, Error"
+        string FirmwareVersion
+        datetime LastPingAt
+        string ApiKeyHash "SHA-256"
+    }
+    ACTUATOR {
+        int Id PK
+        int IotDeviceId FK
+        string Name
+        enum ActuatorType
+        int ChannelPin "kênh relay"
+        bool IsActive
+        datetime AutoOffAt
+    }
+    ACTUATOR_LOG {
+        int Id PK
+        int ActuatorId FK
+        bool TurnedOn
+        enum Source "Manual, Schedule, Automation, AutoOff, Device"
+        string TriggeredBy
+        string Reason
+    }
+    SENSOR_DATA {
+        int Id PK
+        int IotDeviceId FK
+        int ZoneId FK
+        string DeviceCode
+        decimal Temperature
+        decimal Humidity
+        decimal SoilMoisture
+        decimal SoilPh
+        decimal LightLux
+        decimal Co2Ppm
+        datetime RecordedAt
+    }
+    ALERT {
+        int Id PK
+        int ZoneId FK
+        int IotDeviceId FK
+        enum AlertType
+        enum Severity "Info, Warning, Critical"
+        string Title
+        bool IsResolved
+        string ResolvedBy
+    }
+    AUTOMATION_RULE {
+        int Id PK
+        int ZoneId FK
+        int ActuatorId FK
+        enum Metric
+        enum Operator
+        decimal Threshold
+        bool TurnOn
+        int DurationMinutes
+        int CooldownMinutes
+        datetime LastTriggeredAt
+    }
+    IRRIGATION_SCHEDULE {
+        int Id PK
+        int ZoneId FK
+        string Title
+        time StartTime
+        int DurationMinutes
+        string DaysOfWeek
+        decimal SkipIfSoilMoistureAbove
+        decimal SkipIfRainMm
+        datetime LastRunAt
+    }
+    IRRIGATION_LOG {
+        int Id PK
+        int ZoneId FK
+        int IrrigationScheduleId FK
+        enum Source
+        datetime StartedAt
+        int DurationMinutes
+        decimal WaterVolumeLiters
+        string Notes
+    }
+    CROP {
+        int Id PK
+        string Name
+        decimal OptimalTempMin
+        decimal OptimalTempMax
+        decimal OptimalHumidityMin
+        decimal OptimalHumidityMax
+        decimal OptimalSoilMoistureMin
+        decimal OptimalPhMin
+        int GrowthDurationDays
+    }
+    PLANTING_SEASON {
+        int Id PK
+        int ZoneId FK
+        int CropId FK
+        string SeasonCode UK
+        datetime StartDate
+        datetime ExpectedHarvestDate
+        enum Status
+        decimal EstimatedYieldKg
+        decimal ActualYieldKg
+    }
+    FARM_ACTIVITY {
+        int Id PK
+        int PlantingSeasonId FK
+        enum ActivityType
+        datetime PerformedAt
+        string Material
+        decimal Quantity
+        decimal Cost
+    }
+    HARVEST_RECORD {
+        int Id PK
+        int PlantingSeasonId FK
+        datetime HarvestDate
+        decimal QuantityKg
+        string QualityGrade
+        decimal UnitPrice
+        string TraceCode UK
+    }
+    REFRESH_TOKEN {
+        int Id PK
+        int UserId FK
+        string TokenHash
+        datetime ExpiresAt
+        datetime RevokedAt
+    }
+    PASSWORD_RESET_TOKEN {
+        int Id PK
+        int UserId FK
+        string TokenHash
+        datetime ExpiresAt
+        datetime UsedAt
+    }
+    NOTIFICATION_LOG {
+        int Id PK
+        int AlertId FK
+        int UserId
+        enum Channel "Email, Telegram"
+        bool Success
+    }
+    FILE_ATTACHMENT {
+        int Id PK
+        enum OwnerType "Farm, Zone, Crop, Season, Activity, Harvest, User"
+        int OwnerId
+        enum Kind "Image, Document"
+        string StorageKey
+        string ContentType
+        long SizeBytes
+    }
+    AUDIT_LOG {
+        long Id PK
+        int UserId
+        string Action
+        string EntityType
+        string EntityId
+        string Changes "JSON"
+        string IpAddress
+    }

@@ -1,0 +1,14 @@
+flowchart TD
+    Boot(["Khởi động"]) --> Setup["Tắt mọi relay<br/>khởi tạo DHT22, ADC 12 bit<br/>kết nối Wi-Fi"]
+    Setup --> Loop{"loop() mỗi 100 ms"}
+    Loop --> Wifi{"Mất Wi-Fi?"}
+    Wifi -- "Có" --> Reconnect["Kết nối lại"] --> Loop
+    Wifi -- "Không" --> Poll{"Đủ 3 giây<br/>từ lần hỏi lệnh trước?"}
+    Poll -- "Có" --> HB["POST heartbeat<br/>(firmware, IP)"] --> Apply1["Áp lệnh commands[]<br/>theo channelPin"] --> Tel
+    Poll -- "Không" --> Tel{"Đủ 10 giây<br/>từ lần gửi số đo trước?"}
+    Tel -- "Có" --> Read["Đọc DHT22, biến trở, cảm biến quang"] --> Ok{"Đọc DHT22 được?"}
+    Ok -- "Không" --> Fail
+    Ok -- "Có" --> Send["POST telemetry"] --> Apply2["Áp lệnh commands[]"] --> Fail
+    Tel -- "Không" --> Fail{"Quá 60 giây không có<br/>phản hồi 200 từ máy chủ?"}
+    Fail -- "Có" --> Safe["FAILSAFE: tắt mọi relay"] --> Loop
+    Fail -- "Không" --> Loop

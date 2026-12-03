@@ -1,0 +1,23 @@
+sequenceDiagram
+    autonumber
+    actor O as Owner / Worker
+    participant UI as Web
+    participant API as HarvestTraceController
+    participant TS as TraceabilityService
+    participant DB as CSDL
+    actor K as Khách hàng
+    participant TR as TraceController
+
+    O->>UI: Mở lần thu hoạch → "Tạo mã QR"
+    UI->>API: GET /api/harvest-records/{id}/trace
+    API->>TS: EnsureCodeAsync(id)
+    TS->>DB: Sinh TraceCode ngẫu nhiên nếu chưa có
+    API-->>UI: code, publicUrl, qrImageUrl
+    UI->>API: GET /api/harvest-records/{id}/qr
+    API-->>UI: Ảnh QR (PNG)
+    O->>O: In tem dán bao bì
+
+    K->>TR: Quét QR → GET /trace/{code} (rate limit "public")
+    TR->>TS: Kiểm tra định dạng mã, tra cứu
+    TS->>DB: Thu hoạch → vụ mùa → cây trồng → khu vực → nông trại,<br/>nhật ký công việc, ảnh đính kèm
+    TR-->>K: Trang HTML: giống cây, ngày gieo/thu, phân bón,<br/>thuốc BVTV, ảnh (không có giá, chi phí)

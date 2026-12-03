@@ -1,5 +1,5 @@
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { DarkTheme, DefaultTheme, NavigationContainer } from '@react-navigation/native';
+import { DarkTheme, DefaultTheme, NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { QueryClient, QueryClientProvider, focusManager, useQuery } from '@tanstack/react-query';
 import { StatusBar } from 'expo-status-bar';
@@ -12,6 +12,7 @@ import { AuthProvider, useAuth } from './src/auth/AuthContext';
 import { Loading } from './src/components/ui';
 import { I18nProvider, useI18n } from './src/i18n';
 import type { FarmStackParams, SeasonStackParams } from './src/navigation';
+import { onAlertNotificationTapped, registerPushAsync } from './src/push';
 import { useRealtime } from './src/realtime';
 import AccountScreen from './src/screens/AccountScreen';
 import AlertsScreen from './src/screens/AlertsScreen';
@@ -43,6 +44,18 @@ function useAppFocus() {
 }
 
 const Tab = createBottomTabNavigator();
+const navigationRef = createNavigationContainerRef();
+
+/** Đăng ký nhận thông báo khi đăng nhập; bấm vào thông báo cảnh báo thì mở tab Cảnh báo */
+function usePushNotifications(userId: number | undefined) {
+  useEffect(() => {
+    if (userId) void registerPushAsync();
+  }, [userId]);
+  useEffect(() => onAlertNotificationTapped(() => {
+    const open = () => navigationRef.isReady() ? navigationRef.navigate('Alerts' as never) : setTimeout(open, 300);
+    open();
+  }), []);
+}
 const FarmStack = createNativeStackNavigator<FarmStackParams>();
 const SeasonStack = createNativeStackNavigator<SeasonStackParams>();
 
@@ -78,6 +91,7 @@ function MainTabs() {
   const { t } = useI18n();
   const { user } = useAuth();
   const realtime = useRealtime(user);
+  usePushNotifications(user?.id);
   const alerts = useQuery({ queryKey: ['alerts', 'count'], queryFn: () => api.get<AlertCount>('/api/alerts/unresolved-count'), refetchInterval: 60_000 });
   return (
     <Tab.Navigator screenOptions={{
@@ -109,7 +123,7 @@ function Root() {
   if (!ready) return <Loading />;
   const navTheme = scheme === 'dark' ? DarkTheme : DefaultTheme;
   return (
-    <NavigationContainer theme={{ ...navTheme, colors: { ...navTheme.colors, primary: theme.primary, background: theme.bg, card: theme.card, border: theme.line, text: theme.text } }}>
+    <NavigationContainer ref={navigationRef} theme={{ ...navTheme, colors: { ...navTheme.colors, primary: theme.primary, background: theme.bg, card: theme.card, border: theme.line, text: theme.text } }}>
       {user ? <MainTabs /> : <LoginScreen />}
     </NavigationContainer>
   );

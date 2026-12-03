@@ -1,0 +1,17 @@
+flowchart LR
+    subgraph W1["IrrigationSchedulerWorker · mỗi 30 giây"]
+        A1["Tắt relay hết giờ"] --> A2["Chạy lịch tưới đến hạn"]
+    end
+    subgraph W2["DeviceMonitorWorker · mỗi 1 phút"]
+        B1["Thiết bị Online quá<br/>DeviceOfflineAfterMinutes không ping<br/>→ Offline + cảnh báo Critical"]
+        B2["Mỗi ngày: xoá SensorData quá<br/>SensorDataRetentionDays, token hết hạn,<br/>nhật ký thông báo cũ"]
+    end
+    subgraph W3["NotificationWorker · liên tục"]
+        C1["Đọc hàng đợi alertId<br/>→ email, Telegram"]
+    end
+    W1 --> DB[("CSDL")]
+    W2 --> DB
+    W3 --> DB
+    W1 -. "irrigationStarted,<br/>actuatorChanged" .-> H["SignalR"]
+    W2 -. "deviceStatusChanged,<br/>alertCreated" .-> H
+    W2 -- "Enqueue" --> C1

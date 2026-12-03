@@ -1,0 +1,4 @@
+# Thư viện Wokwi tự cài khi chạy (mỗi dòng một thư viện)
+ArduinoJson
+DHT sensor library
+Adafruit Unified Sensor

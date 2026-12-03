@@ -22,6 +22,7 @@ const CropsPage = lazy(() => import('./pages/CropsPage'));
 const AuditPage = lazy(() => import('./pages/AuditPage'));
 const UsersPage = lazy(() => import('./pages/UsersPage'));
 const ProfilePage = lazy(() => import('./pages/ProfilePage'));
+const SimulatorPage = lazy(() => import('./pages/simulator/SimulatorPage'));
 
 function RequireAuth({ children }: { children: ReactNode }) {
   const { user } = useAuth();
@@ -56,6 +57,7 @@ export default function App() {
           <Route path="reports" element={<ReportsPage />} />
           <Route path="crops" element={<CropsPage />} />
           <Route path="profile" element={<ProfilePage />} />
+          <Route path="simulator" element={<SimulatorPage />} />
           <Route path="audit" element={canManage ? <AuditPage /> : <Navigate to="/" replace />} />
           <Route path="users" element={isAdmin ? <UsersPage /> : <Navigate to="/" replace />} />
         </Route>

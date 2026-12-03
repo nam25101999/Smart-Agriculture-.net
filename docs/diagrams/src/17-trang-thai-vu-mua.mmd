@@ -1,0 +1,17 @@
+stateDiagram-v2
+    [*] --> Planned: Tạo vụ
+    Planned --> Growing: Bắt đầu gieo trồng
+    Planned --> Failed: Huỷ
+    Growing --> Harvesting: Ghi lần thu hoạch đầu tiên<br/>hoặc chuyển tay
+    Growing --> Completed: Kết thúc
+    Growing --> Failed: Mất mùa
+    Harvesting --> Completed: Kết thúc<br/>(ActualHarvestDate, ActualYieldKg)
+    Harvesting --> Failed: Mất mùa
+    Completed --> [*]
+    Failed --> [*]
+
+    note right of Growing
+        Chỉ vụ Growing/Harvesting
+        được dùng để so ngưỡng
+        cây trồng khi có số đo
+    end note

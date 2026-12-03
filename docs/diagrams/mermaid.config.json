@@ -1,0 +1,22 @@
+{
+  "theme": "base",
+  "fontFamily": "Be Vietnam Pro, Segoe UI, Arial, sans-serif",
+  "themeVariables": {
+    "primaryColor": "#e8f5e9",
+    "primaryBorderColor": "#2e7d32",
+    "primaryTextColor": "#1b2e1f",
+    "lineColor": "#4a6b50",
+    "secondaryColor": "#f1f8e9",
+    "tertiaryColor": "#ffffff",
+    "clusterBkg": "#f6faf6",
+    "clusterBorder": "#a5d6a7",
+    "noteBkgColor": "#fff8e1",
+    "noteBorderColor": "#f9a825",
+    "actorBkg": "#e8f5e9",
+    "actorBorder": "#2e7d32",
+    "fontSize": "15px"
+  },
+  "flowchart": { "curve": "basis", "htmlLabels": true },
+  "sequence": { "mirrorActors": false, "showSequenceNumbers": true },
+  "er": { "layoutDirection": "TB" }
+}

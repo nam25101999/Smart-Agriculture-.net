@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { getBaseUrl, getSession, login as apiLogin, loginWithGoogle as apiGoogleLogin, logout as apiLogout, register as apiRegister, onSessionChange, restore, type Session } from '../api/client';
 import type { User } from '../api/types';
+import { unregisterPushAsync } from '../push';
 
 interface AuthState {
   ready: boolean;
@@ -29,7 +30,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     <AuthContext.Provider value={{
       ready, user, server: getBaseUrl(),
       canManage: user?.role === 'Admin' || user?.role === 'Manager',
-      login: apiLogin, loginWithGoogle: apiGoogleLogin, register: apiRegister, logout: apiLogout,
+      login: apiLogin, loginWithGoogle: apiGoogleLogin, register: apiRegister,
+      // Huỷ nhận thông báo trên máy này trước, khi còn token đăng nhập
+      logout: async () => { await unregisterPushAsync(); await apiLogout(); },
     }}>
       {children}
     </AuthContext.Provider>

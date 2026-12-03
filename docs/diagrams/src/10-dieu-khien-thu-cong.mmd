@@ -1,0 +1,32 @@
+sequenceDiagram
+    autonumber
+    actor W as Worker / Owner
+    participant UI as Web / App
+    participant API as ActuatorsController
+    participant AC as ActuatorControlService
+    participant DB as CSDL
+    participant H as SignalR
+    participant E as ESP32
+
+    W->>UI: Bấm "Bật bơm 15 phút"
+    UI->>API: POST /api/actuators/{id}/control {turnOn, durationMinutes}
+    API->>API: Kiểm tra quyền vận hành (Worker trở lên)
+    API->>AC: Apply(..., Manual, user, 15 phút)
+    AC->>DB: IsActive = true, AutoOffAt = now + 15', ActuatorLog
+    AC-)H: actuatorChanged
+    H-)UI: Mọi người đang xem khu vực thấy cập nhật ngay
+    API-->>UI: 200
+
+    loop Mỗi 3 giây
+        E->>API: POST /api/device-gateway/heartbeat
+        API->>DB: LastPingAt, Online
+        API-->>E: commands[] (kênh 1: bật, AutoOffAt)
+        E->>E: Đóng relay kênh 1
+    end
+
+    Note over DB: 15 phút sau, IrrigationSchedulerWorker<br/>thấy AutoOffAt đã qua → tắt (Source = AutoOff)
+    E->>API: heartbeat
+    API-->>E: commands[] (kênh 1: tắt)
+    E->>E: Mở relay kênh 1
+
+    Note over E: Mất kết nối máy chủ quá 60 giây<br/>→ firmware tự tắt mọi relay (failsafe)

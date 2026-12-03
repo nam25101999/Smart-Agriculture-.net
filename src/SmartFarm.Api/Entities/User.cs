@@ -68,5 +68,8 @@ public class User
     public ICollection<FarmMember> FarmMemberships { get; set; } = new List<FarmMember>();
 
     [JsonIgnore]
+    public ICollection<PushDevice> PushDevices { get; set; } = new List<PushDevice>();
+
+    [JsonIgnore]
     public ICollection<RefreshToken> RefreshTokens { get; set; } = new List<RefreshToken>();
 }

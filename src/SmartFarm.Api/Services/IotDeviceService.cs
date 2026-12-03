@@ -17,6 +17,9 @@ public interface IIotDeviceService
     Task<DeviceCredentialsDto> RegenerateKeyAsync(int id, CancellationToken ct = default);
     Task DeleteAsync(int id, CancellationToken ct = default);
 
+    /// <summary>Xoá số đo, cảnh báo, nhật ký bật/tắt và tưới của nông trại; tắt thiết bị chấp hành, đưa thiết bị về Offline</summary>
+    Task<TelemetryResetResultDto> ResetTelemetryAsync(int farmId, CancellationToken ct = default);
+
     /// <summary>Xác thực thiết bị bằng mã + khóa API (dùng cho cổng IoT)</summary>
     Task<IotDevice?> AuthenticateAsync(string deviceCode, string apiKey, CancellationToken ct = default);
 }
@@ -95,6 +98,50 @@ public class IotDeviceService(IUnitOfWork uow, IAccessService access) : IIotDevi
         device.ApiKeyHash = SecurityHelper.Sha256(apiKey);
         await uow.SaveChangesAsync(ct);
         return new DeviceCredentialsDto { Device = device, ApiKey = apiKey };
+    }
+
+    public async Task<TelemetryResetResultDto> ResetTelemetryAsync(int farmId, CancellationToken ct = default)
+    {
+        var farm = await access.GetFarmAsync(farmId, ct);
+        await access.EnsureCanManageFarmAsync(farm.Id, ct);
+
+        var zoneIds = await uow.Zones.QueryNoTracking().Where(z => z.FarmId == farm.Id).Select(z => z.Id).ToListAsync(ct);
+        var devices = await uow.IotDevices.Query().Where(d => zoneIds.Contains(d.ZoneId)).ToListAsync(ct);
+        var deviceIds = devices.Select(d => d.Id).ToList();
+        var actuators = await uow.Actuators.Query().Where(a => deviceIds.Contains(a.IotDeviceId)).ToListAsync(ct);
+        var actuatorIds = actuators.Select(a => a.Id).ToList();
+
+        var sensorData = await uow.SensorData.Query()
+            .Where(s => (s.ZoneId != null && zoneIds.Contains(s.ZoneId.Value)) || (s.IotDeviceId != null && deviceIds.Contains(s.IotDeviceId.Value)))
+            .ToListAsync(ct);
+        var alerts = await uow.Alerts.Query().Where(a => zoneIds.Contains(a.ZoneId)).ToListAsync(ct);
+        var actuatorLogs = await uow.ActuatorLogs.Query().Where(l => actuatorIds.Contains(l.ActuatorId)).ToListAsync(ct);
+        var irrigationLogs = await uow.IrrigationLogs.Query().Where(l => zoneIds.Contains(l.ZoneId)).ToListAsync(ct);
+
+        uow.SensorData.RemoveRange(sensorData);
+        uow.Alerts.RemoveRange(alerts);
+        uow.ActuatorLogs.RemoveRange(actuatorLogs);
+        uow.IrrigationLogs.RemoveRange(irrigationLogs);
+
+        foreach (var a in actuators) { a.IsActive = false; a.AutoOffAt = null; a.LastTriggeredAt = null; }
+        foreach (var d in devices)
+        {
+            if (d.Status != DeviceStatus.Maintenance) d.Status = DeviceStatus.Offline;
+            d.LastPingAt = null;
+        }
+        // Đặt lại thời gian chờ để luật tự động chạy được ngay với dữ liệu thật
+        var rules = await uow.AutomationRules.Query().Where(r => zoneIds.Contains(r.ZoneId)).ToListAsync(ct);
+        foreach (var r in rules) r.LastTriggeredAt = null;
+
+        await uow.SaveChangesAsync(ct);
+        return new TelemetryResetResultDto
+        {
+            SensorDataDeleted = sensorData.Count,
+            AlertsDeleted = alerts.Count,
+            ActuatorLogsDeleted = actuatorLogs.Count,
+            IrrigationLogsDeleted = irrigationLogs.Count,
+            DevicesReset = devices.Count,
+        };
     }
 
     public async Task DeleteAsync(int id, CancellationToken ct = default)

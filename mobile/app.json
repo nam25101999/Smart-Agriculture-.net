@@ -32,6 +32,13 @@
           "photosPermission": "Chọn ảnh khu vực canh tác để tải lên nông trại.",
           "cameraPermission": "Chụp ảnh khu vực canh tác để lưu vào nhật ký nông trại."
         }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#2F7D32",
+          "defaultChannel": "alerts"
+        }
       ]
     ]
   }

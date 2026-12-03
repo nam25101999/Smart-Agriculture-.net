@@ -32,6 +32,7 @@ builder.Services.Configure<SecurityOptions>(config.GetSection(SecurityOptions.Se
 builder.Services.Configure<GoogleAuthOptions>(config.GetSection(GoogleAuthOptions.SectionName));
 builder.Services.Configure<SmtpOptions>(config.GetSection(SmtpOptions.SectionName));
 builder.Services.Configure<TelegramOptions>(config.GetSection(TelegramOptions.SectionName));
+builder.Services.Configure<ExpoPushOptions>(config.GetSection(ExpoPushOptions.SectionName));
 builder.Services.Configure<UploadOptions>(config.GetSection(UploadOptions.SectionName));
 builder.Services.Configure<WeatherOptions>(config.GetSection(WeatherOptions.SectionName));
 builder.Services.Configure<TraceabilityOptions>(config.GetSection(TraceabilityOptions.SectionName));
@@ -247,8 +248,10 @@ using (var scope = app.Services.CreateScope())
         await db.Database.MigrateAsync();
     if (config.GetValue("SmartFarm:SeedDemoData", false))
     {
-        await DataSeeder.SeedAsync(db);
-        await OperationalDemoSeeder.SeedAsync(db, logger);
+        var seedTelemetry = config.GetValue("SmartFarm:SeedDemoTelemetry", false);
+        await DataSeeder.SeedAsync(db, seedTelemetry);
+        // Cụm nông trại vận hành có kèm thiết bị và số đo giả: chỉ tạo khi bật SeedDemoTelemetry
+        if (seedTelemetry) await OperationalDemoSeeder.SeedAsync(db, logger);
     }
 
     await AdminBootstrapper.EnsureAdminAsync(db,

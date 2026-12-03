@@ -4,7 +4,7 @@ import {
 } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import {
-  IconBell, IconChartBar, IconChevronDown, IconHistory, IconLayoutDashboard, IconLeaf, IconLogout, IconMoon, IconPlant2,
+  IconBell, IconCpu, IconChartBar, IconChevronDown, IconHistory, IconLayoutDashboard, IconLeaf, IconLogout, IconMoon, IconPlant2,
   IconQrcode, IconSeeding, IconSun, IconUserCircle, IconUsers,
 } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
@@ -55,6 +55,7 @@ export default function AppLayout() {
     { to: '/alerts', label: t('nav.alerts'), icon: <IconBell size={19} />, badge: alertCount.data?.total },
     { to: '/reports', label: t('nav.reports'), icon: <IconChartBar size={19} /> },
     { to: '/crops', label: t('nav.crops'), icon: <IconLeaf size={19} /> },
+    { to: '/simulator', label: t('nav.simulator'), icon: <IconCpu size={19} /> },
   ];
   const admin: Item[] = [
     ...(canManage ? [{ to: '/audit', label: t('nav.audit'), icon: <IconHistory size={19} /> }] : []),

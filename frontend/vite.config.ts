@@ -8,6 +8,8 @@ export default defineConfig({
   plugins: [react()],
   server: {
     port: 5173,
+    // Cho phép import ?raw các file trong ../firmware (trang hướng dẫn Wokwi)
+    fs: { allow: ['..'] },
     proxy: {
       '/api': backend,
       '/uploads': backend,

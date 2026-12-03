@@ -1,0 +1,19 @@
+flowchart TD
+    Tick(["Mỗi 30 giây"]) --> Off["ProcessAutoOffAsync:<br/>tắt relay có AutoOffAt ≤ now<br/>(ActuatorLog Source = AutoOff)"]
+    Off --> Loop{"Còn lịch tưới<br/>đang bật?"}
+    Loop -- "Hết" --> Done(["Chờ lượt sau"])
+    Loop -- "Còn" --> Day{"Hôm nay thuộc<br/>DaysOfWeek?"}
+    Day -- "Không" --> Loop
+    Day -- "Có" --> Due{"Đã tới StartTime<br/>và chưa quá hạn chót?"}
+    Due -- "Không" --> Loop
+    Due -- "Có" --> Ran{"Lượt này đã chạy?<br/>(LastRunAt)"}
+    Ran -- "Rồi" --> Loop
+    Ran -- "Chưa" --> Soil{"Có SkipIfSoilMoistureAbove<br/>và số đo đất gần đây ≥ ngưỡng?"}
+    Soil -- "Có" --> Skip1["Ghi nhật ký: bỏ qua vì đất đủ ẩm"] --> Mark
+    Soil -- "Không" --> Rain{"Có SkipIfRainMm,<br/>khu vực ngoài trời có toạ độ?"}
+    Rain -- "Có" --> Meteo["Open-Meteo: mưa gần đây + dự báo"]
+    Meteo --> RainQ{"Lượng mưa ≥ ngưỡng?"}
+    RainQ -- "Có" --> Skip2["Ghi nhật ký: hoãn vì mưa"] --> Mark
+    RainQ -- "Không / lỗi mạng" --> Start
+    Rain -- "Không" --> Start["IrrigationEngine.StartAsync:<br/>bật mọi bơm/van của khu vực N phút,<br/>IrrigationLog, sự kiện irrigationStarted"]
+    Start --> Mark["LastRunAt = lượt này"] --> Loop

@@ -12,7 +12,11 @@ public static class DataSeeder
 {
     public static string DemoDeviceKey(string deviceCode) => $"devkey-{deviceCode}";
 
-    public static async Task SeedAsync(AppDbContext context)
+    /// <param name="includeTelemetry">
+    /// true: thêm 24 giờ số đo giả và 2 cảnh báo mẫu, thiết bị ở trạng thái Online.
+    /// false (mặc định): thiết bị bắt đầu Offline, chưa có số đo; dữ liệu đến từ ESP32 thật hoặc Wokwi.
+    /// </param>
+    public static async Task SeedAsync(AppDbContext context, bool includeTelemetry = false)
     {
         // Thiết bị cũ chưa có khóa API => cấp khóa mẫu để có thể thử cổng IoT
         var keyless = await context.IotDevices.Where(d => d.ApiKeyHash == null).ToListAsync();
@@ -85,8 +89,8 @@ public static class DataSeeder
         var now = DateTime.UtcNow;
         IotDevice Device(Zone z, string code, string name, DeviceType type, string ip) => new()
         {
-            ZoneId = z.Id, DeviceCode = code, Name = name, DeviceType = type, Status = DeviceStatus.Online,
-            IpAddress = ip, FirmwareVersion = "v2.0.0", LastPingAt = now, ApiKeyHash = SecurityHelper.Sha256(DemoDeviceKey(code))
+            ZoneId = z.Id, DeviceCode = code, Name = name, DeviceType = type, Status = includeTelemetry ? DeviceStatus.Online : DeviceStatus.Offline,
+            IpAddress = ip, FirmwareVersion = "v2.0.0", LastPingAt = includeTelemetry ? now : null, ApiKeyHash = SecurityHelper.Sha256(DemoDeviceKey(code))
         };
         var devices = new List<IotDevice>
         {
@@ -111,7 +115,7 @@ public static class DataSeeder
 
         // ===================== SENSOR DATA (24h) =====================
         var rnd = new Random(42);
-        for (var i = 0; i < 24; i++)
+        for (var i = 0; includeTelemetry && i < 24; i++)
         {
             context.SensorData.Add(new SensorData
             {
@@ -157,7 +161,7 @@ public static class DataSeeder
             new IrrigationSchedule { ZoneId = zones[2].Id, Title = "Tưới ngoài trời C1", StartTime = new TimeOnly(5, 30), DurationMinutes = 45, WaterVolumeLiters = 1200, DaysOfWeek = "1,4" });
 
         // ===================== ALERTS =====================
-        context.Alerts.AddRange(
+        if (includeTelemetry) context.Alerts.AddRange(
             new Alert { ZoneId = zones[0].Id, IotDeviceId = devices[0].Id, AlertType = AlertType.HighTemperature, Title = "Nhiệt độ cao - Khu nhà kính A1", Message = "Nhiệt độ nhà kính A1 lên đến 32°C, vượt ngưỡng tối ưu 18-27°C của Cà chua.", Severity = AlertSeverity.Warning, CreatedAt = now.AddHours(-2) },
             new Alert { ZoneId = zones[1].Id, IotDeviceId = devices[2].Id, AlertType = AlertType.LowHumidity, Title = "Độ ẩm thấp - Khu thủy canh B1", Message = "Độ ẩm khu thủy canh B1 xuống 55%, cần kiểm tra hệ thống", Severity = AlertSeverity.Info, IsResolved = true, ResolvedAt = now.AddHours(-12), ResolvedBy = "Trần Thị Bình", CreatedAt = now.AddDays(-1) });
 

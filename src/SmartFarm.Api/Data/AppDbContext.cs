@@ -75,6 +75,7 @@ public class AppDbContext : DbContext
     public DbSet<HarvestRecord> HarvestRecords => Set<HarvestRecord>();
     public DbSet<PasswordResetToken> PasswordResetTokens => Set<PasswordResetToken>();
     public DbSet<NotificationLog> NotificationLogs => Set<NotificationLog>();
+    public DbSet<PushDevice> PushDevices => Set<PushDevice>();
     public DbSet<FileAttachment> FileAttachments => Set<FileAttachment>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
 
@@ -116,6 +117,13 @@ public class AppDbContext : DbContext
             e.HasIndex(t => t.TokenHash).IsUnique();
             e.HasOne(t => t.User).WithMany()
                 .HasForeignKey(t => t.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<PushDevice>(e =>
+        {
+            e.HasIndex(d => d.Token).IsUnique();
+            e.HasOne(d => d.User).WithMany(u => u.PushDevices)
+                .HasForeignKey(d => d.UserId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<NotificationLog>(e =>

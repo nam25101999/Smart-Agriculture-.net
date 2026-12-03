@@ -192,6 +192,14 @@ export interface IotDevice {
   lastPingAt?: string | null;
 }
 
+export interface TelemetryResetResult {
+  sensorDataDeleted: number;
+  alertsDeleted: number;
+  actuatorLogsDeleted: number;
+  irrigationLogsDeleted: number;
+  devicesReset: number;
+}
+
 export interface DeviceCredentials { device: IotDevice; apiKey: string; }
 
 export interface Actuator {

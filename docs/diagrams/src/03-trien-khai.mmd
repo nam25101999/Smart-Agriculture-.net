@@ -1,0 +1,21 @@
+flowchart LR
+    Internet(["Internet<br/>trình duyệt, app, ESP32"]) -- "443 HTTPS<br/>80 → chuyển HTTPS" --> Caddy
+
+    subgraph Host["Máy chủ VPS (Docker Compose)"]
+        Caddy["caddy:2.8<br/>TLS tự động, gzip, HSTS"]
+        API["api<br/>smartfarm-api<br/>cổng 8080 nội bộ"]
+        DB[("db<br/>SQL Server 2022 Express")]
+        V1[["volume mssql-data"]]
+        V2[["volume uploads-data"]]
+        V3[["volume caddy-data"]]
+        BK[["./backups<br/>backup-db.sh"]]
+
+        Caddy -- "reverse_proxy" --> API
+        API -- "TCP 1433" --> DB
+        DB --- V1
+        DB --- BK
+        API --- V2
+        Caddy --- V3
+    end
+
+    API -- "HTTPS" --> Ext["Open-Meteo · Telegram · SMTP"]
