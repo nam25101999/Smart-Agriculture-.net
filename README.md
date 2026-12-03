@@ -107,6 +107,16 @@ Phản hồi trả về số cảnh báo đã tạo, số luật đã kích ho�
 - `POST /api/device-gateway/heartbeat` – báo còn sống (nên gọi mỗi 1–5 phút)
 - `GET /api/device-gateway/commands` – bộ điều khiển hỏi trạng thái bật/tắt các relay
 
+### Demo không cần phần cứng: trang Mô phỏng IoT
+
+Menu **Mô phỏng IoT** (`/simulator`) biến trình duyệt thành một trạm ESP32 ảo. Trang gọi đúng các API `device-gateway` ở trên bằng mã thiết bị và khoá API, nên máy chủ xử lý như thiết bị thật: lưu số đo, chạy luật tự động, sinh cảnh báo.
+
+1. Chọn thiết bị, bấm **Cấp khoá mới** (khoá cũ của thiết bị sẽ hết hiệu lực) hoặc dán khoá đang có.
+2. Chọn chu kỳ gửi và chế độ: **Tự động** (số đo tự biến đổi, bơm bật thì đất ẩm lên, quạt bật thì mát đi) hoặc **Thủ công** (gửi đúng giá trị thanh trượt).
+3. Bấm **Bắt đầu gửi dữ liệu**, rồi dùng nút tình huống *Đất khô*, *Nắng nóng*, *Mưa lớn* để kích hoạt luật.
+
+Với dữ liệu mẫu: chọn `DEV-A1-001`, bấm *Đất khô*, luật “Đất khô thì bật bơm 10 phút” bật *Máy bơm tưới A1* và độ ẩm đất ảo tăng dần. Mở trang khu vực ở tab khác để thấy biểu đồ và cảnh báo cập nhật realtime.
+
 ## Realtime (SignalR)
 
 Kết nối `/hubs/farm?access_token=<JWT>`. Sự kiện: `sensorData`, `alertCreated`, `actuatorChanged`, `deviceStatusChanged`, `irrigationStarted`. Farmer chỉ nhận sự kiện của nông trại mình.
